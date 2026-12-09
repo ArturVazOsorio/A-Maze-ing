@@ -31,7 +31,7 @@ class ConfigError(Exception):
 
 
 def validator_input(file_path: str) -> dict[str, str]:
-    """" Read KEY=VALUE pairs from a configuration file.
+    """ Read KEY=VALUE pairs from a configuration file.
     Args:
         file_path: Path to the configuration file.
 
@@ -66,12 +66,13 @@ def validator_input(file_path: str) -> dict[str, str]:
 
                 if key not in ALLOWED_KEYS:
                     raise ConfigError(
-                        f"Line {line_num}: unknown configuratio key '{key}'."
+                        f"Line {line_num}: unknown configuration key '{key}'."
                     )
 
                 if key in raw_config:
                     raise ConfigError(
-                        f"Line {line_num}: duplicate configuration key 'key'."
+                        f"Line {line_num}: "
+                        f"duplicate configuration key '{key}'."
                     )
 
                 raw_config[key] = value
