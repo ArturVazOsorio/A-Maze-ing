@@ -1,3 +1,5 @@
+from typing import Any
+
 from mazegen import MazeGenerator
 
 NORTH = 1
@@ -6,8 +8,9 @@ SOUTH = 4
 WEST = 8
 
 
-def test_invalid_inputs():
-    tests = [
+def test_invalid_inputs() -> None:
+    # Intentionally invalid values, so the tuple elements are typed as Any.
+    tests: list[tuple[Any, ...]] = [
         (0, 5, (0, 0), (4, 4), False, None),
         (5, -1, (0, 0), (4, 4), False, None),
         (5, 5, (0, 0), (5, 4), False, None),
@@ -25,7 +28,7 @@ def test_invalid_inputs():
             print(f"ERROR: Accepted invalid input: {args}")
 
 
-def test_perfect_maze():
+def test_perfect_maze() -> None:
     width = 5
     height = 5
 
