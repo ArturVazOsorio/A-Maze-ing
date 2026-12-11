@@ -43,4 +43,7 @@ fclean: clean
 
 re: fclean install
 
+teste:
+	$(VENV_PYTHON) -m pytest -v
+
 .PHONY: install run debug lint lint-strict clean fclean re

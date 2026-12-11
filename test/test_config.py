@@ -1,0 +1,103 @@
+"""Unit tests for app.config parser and validation."""
+
+from pathlib import Path
+
+import pytest
+
+from app.config import ConfigError, load_config
+
+
+def test_load_valid_config(tmp_path: Path) -> None:
+    """Verify valid config with comments, blank lines, and lowercase keys."""
+    cfg_file = tmp_path / "config.txt"
+    cfg_file.write_text(
+        "# Comment line\n"
+        "\n"
+        "width=20\n"
+        "HEIGHT=15\n"
+        "entry=0,0\n"
+        "EXIT=19,14\n"
+        "output_file=maze.txt\n"
+        "perfect=false\n"
+        "seed=42\n",
+        encoding="utf-8",
+    )
+
+    cfg = load_config(str(cfg_file))
+
+    assert cfg.width == 20
+    assert cfg.height == 15
+    assert cfg.entry == (0, 0)
+    assert cfg.exit_pos == (19, 14)
+    assert cfg.output_file == "maze.txt"
+    assert cfg.perfect is False
+    assert cfg.seed == 42
+
+
+def test_file_errors(tmp_path: Path) -> None:
+    """Verify missing file, directory, and binary file raise ConfigError."""
+    with pytest.raises(ConfigError):
+        load_config(str(tmp_path / "file_not_found.txt"))
+
+    with pytest.raises(ConfigError):
+        load_config(str(tmp_path))
+
+    binary_file = tmp_path / "bin.dat"
+    binary_file.write_bytes(b"\x80\x81\x82\xff\xfe")
+    with pytest.raises(ConfigError):
+        load_config(str(binary_file))
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "WIDTH=10\nHEIGHT=10\n",
+        (
+            "WIDTH=0\nHEIGHT=10\nENTRY=0,0\nEXIT=5,5\n"
+            "OUTPUT_FILE=m.txt\nPERFECT=True\n"
+        ),
+        (
+            "WIDTH=abc\nHEIGHT=10\nENTRY=0,0\nEXIT=5,5\n"
+            "OUTPUT_FILE=m.txt\nPERFECT=True\n"
+        ),
+        (
+            "WIDTH=10\nHEIGHT=10\nENTRY=2,2\nEXIT=2,2\n"
+            "OUTPUT_FILE=m.txt\nPERFECT=True\n"
+        ),
+        (
+            "WIDTH=10\nHEIGHT=10\nENTRY=0,0\nEXIT=10,10\n"
+            "OUTPUT_FILE=m.txt\nPERFECT=True\n"
+        ),
+        (
+            "WIDTH=10\nHEIGHT=10\nENTRY=-1,0\nEXIT=5,5\n"
+            "OUTPUT_FILE=m.txt\nPERFECT=True\n"
+        ),
+        (
+            "WIDTH=10\nHEIGHT=10\nENTRY=0,0,0\nEXIT=5,5\n"
+            "OUTPUT_FILE=m.txt\nPERFECT=True\n"
+        ),
+        (
+            "WIDTH=10\nHEIGHT=10\nENTRY=0,0\nEXIT=5,5\n"
+            "OUTPUT_FILE=m.txt\nPERFECT=maybe\n"
+        ),
+        (
+            "WIDTH=10\nHEIGHT=10\nENTRY=0,0\nEXIT=5,5\n"
+            "OUTPUT_FILE=m.txt\nPERFECT=True\npotato=123\n"
+        ),
+        (
+            "WIDTH 10\nHEIGHT=10\nENTRY=0,0\nEXIT=5,5\n"
+            "OUTPUT_FILE=m.txt\nPERFECT=True\n"
+        ),
+        (
+            "WIDTH=10\nwidth=20\nHEIGHT=10\nENTRY=0,0\nEXIT=5,5\n"
+            "OUTPUT_FILE=m.txt\nPERFECT=True\n"
+        ),
+    ],
+)
+def test_invalid_configs(tmp_path: Path, content: str) -> None:
+    """Verify all invalid config contents raise ConfigError."""
+    cfg_file = tmp_path / "bad_config.txt"
+    cfg_file.write_text(content, encoding="utf-8")
+
+    with pytest.raises(ConfigError):
+        load_config(str(cfg_file))
