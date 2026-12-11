@@ -7,7 +7,7 @@
 #   By: aantela- <aantela-@student.42porto.com>      +#+  +:+       +#+       #
 #                                                  +#+#+#+#+#+   +#+          #
 #   Created: 2026/12/11 15:15:44 by aantela-            #+#    #+#            #
-#   Updated: 2026/12/11 16:11:28 by aantela-           ###   ########.fr      #
+#   Updated: 2026/12/11 16:44:06 by aantela-           ###   ########.fr      #
 #                                                                             #
 # ########################################################################### #
 
@@ -79,6 +79,25 @@ def export_maze(
     exit_pos: tuple[int, int],
     solution: str,
 ) -> None:
+    """ Write the maze grid, entry/exit coordinates, and shortest path to disk.
+
+    Output format (42 A-Maze-ing specification):
+        - HEIGHT lines of WIDTH uppercase hex digits (0-9, A-F)
+        - One empty line
+        - Entry coordinate as 'x,y'
+        - Exit coordinate as 'x,y'
+        - Shortest path directions ('N', 'E', 'S', 'W')
+
+    Args:
+        output_file (str): Destination file path.
+        grid (list[list[int]]): 2D list of wall bitmasks (0..15).
+        entry (tuple[int, int]): Coordinate as 'x,y'.
+        exit_pos (tuple[int, int]): Coordinate as 'x,y'.
+        solution (str): shortest path direction string.
+
+    Raises:
+        ExportError: If inputs are invalid or the file cannot be written.
+    """
     if not output_file or not output_file.strip():
         raise ExportError("Output file path cannot be empty.")
 
