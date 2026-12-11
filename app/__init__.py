@@ -1,3 +1,10 @@
-from .config import load_config
+from .config import ConfigError, MazeConfig, load_config
+from .exporter import ExportError, export_maze
 
-__all__ = ["load_config"]
+__all__ = [
+    "ConfigError",
+    "ExportError",
+    "MazeConfig",
+    "export_maze",
+    "load_config",
+]

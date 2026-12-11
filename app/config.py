@@ -7,7 +7,7 @@
 #   By: aantela- <aantela-@student.42porto.com>      +#+  +:+       +#+       #
 #                                                  +#+#+#+#+#+   +#+          #
 #   Created: 2026/12/07 16:47:53 by aantela-            #+#    #+#            #
-#   Updated: 2026/12/09 21:57:48 by aantela-           ###   ########.fr      #
+#   Updated: 2026/12/11 16:12:32 by aantela-           ###   ########.fr      #
 #                                                                             #
 # ########################################################################### #
 
@@ -74,7 +74,7 @@ def _read_raw_keys(file_path: str) -> dict[str, str]:
                         )
 
                 key_part, value_part = line.split("=", 1)
-                key = key_part.strip()
+                key = key_part.strip().upper()
                 value = value_part.strip()
 
                 if not key or not value:
@@ -260,68 +260,3 @@ def load_config(file_path: str) -> MazeConfig:
         seed=seed,
         algorithm=algorithm,
     )
-
-
-if __name__ == "__main__":
-    import sys
-    import tempfile
-    target_paths: tuple[str, ...] = (
-        "config.txt",
-        "file_not_found.txt",
-        "app",
-        "/bin/ls",
-    )
-
-    for target_path in target_paths:
-        print(f"--- Testing: {target_path} ---")
-        try:
-            parsed_config = load_config(target_path)
-            print(f"Success! Configuration loaded:\n{parsed_config}\n")
-        except ConfigError as err:
-            print(f"Error in configuration: {err}\n", file=sys.stderr)
-    invalid_cases: list[tuple[str, str]] = [
-        ("Missing key", "WIDTH=10\nHEIGHT=10\n"),
-        (
-            "WIDTH zero",
-            "WIDTH=0\nHEIGHT=10\nENTRY=0,0\nEXIT=5,5\n"
-            "OUTPUT_FILE=m.txt\nPERFECT=True\n",
-        ),
-        (
-            "ENTRY == EXIT",
-            "WIDTH=10\nHEIGHT=10\nENTRY=2,2\nEXIT=2,2\n"
-            "OUTPUT_FILE=m.txt\nPERFECT=True\n",
-        ),
-        (
-            "EXIT out of bound",
-            "WIDTH=10\nHEIGHT=10\nENTRY=0,0\nEXIT=10,10\n"
-            "OUTPUT_FILE=m.txt\nPERFECT=True\n",
-        ),
-        (
-            "Negative coord",
-            "WIDTH=10\nHEIGHT=10\nENTRY=-1,0\nEXIT=5,5\n"
-            "OUTPUT_FILE=m.txt\nPERFECT=True\n",
-        ),
-        (
-            "Invalid PERFECT",
-            "WIDTH=10\nHEIGHT=10\nENTRY=0,0\nEXIT=5,5\n"
-            "OUTPUT_FILE=m.txt\nPERFECT=maybe\n",
-        ),
-        (
-            "Unknown key",
-            "WIDTH=10\nHEIGHT=10\nENTRY=0,0\nEXIT=5,5\n"
-            "OUTPUT_FILE=m.txt\nPERFECT=True\npotato=123\n",
-        ),
-    ]
-
-    for label, content in invalid_cases:
-        print(f"--- Testing case: {label} ---")
-        with tempfile.NamedTemporaryFile(
-            mode="w", encoding="utf-8", suffix=".txt"
-        ) as tmp:
-            tmp.write(content)
-            tmp.flush()
-            try:
-                parsed_config = load_config(tmp.name)
-                print(f"Unexpected success: {parsed_config}\n")
-            except ConfigError as err:
-                print(f"Error in configuration: {err}\n", file=sys.stderr)
