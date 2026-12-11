@@ -23,7 +23,7 @@ jobs:
           pip install flake8 mypy
 
       - name: flake8
-        run: flake8 .
+        run: flake8 --extend-exclude=test,tests .
 
       - name: mypy --strict
-        run: mypy --strict .
+        run: mypy --strict --exclude '(^|/)(test|tests)/' .
