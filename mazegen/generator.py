@@ -1,178 +1,312 @@
 #!/usr/bin/env python3
 
-import random
+"""
+Maze generation and pathfinding module.
 
-# Cada direção é representada por um bit
-# Cada '1' representa uma parede fechada, Ex: (1 = 0001, porta norte)
+Provides the MazeGenerator class, which generates mazes using
+Depth-First Search (DFS) and finds shortest paths using
+Breadth-First Search (BFS).
+"""
+
+import random
+from collections import deque
+
+
+# Each direction is represented by a bit.
+# A value of 1 indicates that the corresponding wall is closed.
+# Example: NORTH = 1 (binary 0001).
 
 NORTH = 1
 EAST = 2
 SOUTH = 4
 WEST = 8
+ALL_WALLS = 15
 
 
-# set de coordenadas referentes à direção, cada tuple contem:
-# (mudança no x, mudança no y, parede atual, parede oposta)
-
-# Nos permite automaticamente saber quais paredes devem ser
-# removidas para conectar duas células vizinhas
+# Direction tuples contain:
+# (change in x, change in y, current wall, opposite wall, direction).
+#
+# These values allow us to identify which walls must be removed
+# to connect two neighbouring cells.
 
 DIRECTIONS = [
-    (0, -1, NORTH, SOUTH),
-    (1, 0, EAST, WEST),
-    (0, 1, SOUTH, NORTH),
-    (-1, 0, WEST, EAST)
+    (0, -1, NORTH, SOUTH, "N"),
+    (1, 0, EAST, WEST, "E"),
+    (0, 1, SOUTH, NORTH, "S"),
+    (-1, 0, WEST, EAST, "W")
 ]
 
 
-# Classe geradora dos labirintos
-
 class MazeGenerator:
+    """
+    Generate and solve mazes using DFS and BFS.
+
+    Attributes:
+        width: Width of the maze.
+        height: Height of the maze.
+        entry: Starting coordinates of the maze.
+        exit_pos: Destination coordinates of the maze.
+        perfect: Whether the maze should be perfect.
+        seed: Random seed used for reproducibility.
+        grid: Two-dimensional list representing the maze walls.
+        visited: Two-dimensional list tracking visited cells.
+        solution: String containing the shortest path.
+        pattern_cells: Coordinates reserved for the 42 pattern.
+        has_42_pattern: Whether the 42 pattern was generated.
+    """
 
     def __init__(
             self,
             width: int,
             height: int,
-            entry: tuple[int, int],
-            exit: tuple[int, int],
+            entry: tuple[int, int] = (0, 0),
+            exit_pos: tuple[int, int] | None = None,
             perfect: bool = False,
             seed: int | None = None,
     ) -> None:
-        if not isinstance(width, int) or not isinstance(height, int):
-            raise TypeError("Dimensions must be an int")
-        if width <= 0 or height <= 0:
-            raise ValueError("Maze dimensions must be positive")
-        self._width: int = width
-        self._height: int = height
-        if not isinstance(entry, tuple) or not isinstance(exit, tuple):
-            raise TypeError("Entry and exit points must be tuples")
-        if (
-            len(entry) != 2 or
-            len(exit) != 2 or
-            not all(type(coord) is int for coord in entry) or
-            not all(type(coord) is int for coord in exit)
-        ):
-            raise TypeError("Entry and exit points "
-                            "must be tuples containing 2 ints")
-        if not (
-            0 <= entry[0] < width and
-            0 <= entry[1] < height and
-            0 <= exit[0] < width and
-            0 <= exit[1] < height
-        ):
-            raise ValueError("Entry and exit point need to be within the maze")
-        if entry == exit:
-            raise ValueError("Entry and exit must be different")
+        """
+        Initialize the maze generator.
+
+        Args:
+            width: Width of the maze.
+            height: Height of the maze.
+            entry: Starting coordinates of the maze.
+            exit_pos: Destination coordinates. Defaults to the
+                bottom-right cell.
+            perfect: Whether to generate a perfect maze.
+            seed: Random seed for reproducible generation.
+        """
+
+        self.width: int = width
+        self.height: int = height
+
+        if exit_pos is None:
+            exit_pos = (width - 1, height - 1)
+
         self.entry: tuple[int, int] = entry
-        self.exit: tuple[int, int] = exit
-        if not isinstance(perfect, bool):
-            raise TypeError("Perfect must be a bool")
+        self.exit_pos: tuple[int, int] = exit_pos
         self.perfect: bool = perfect
-        if not isinstance(seed, (int, type(None))):
-            raise TypeError("Seed must be int or None")
+        self.seed: int | None = seed
+
         self._rng = random.Random(seed)
 
-# list comprehnsion para criar a grid,
-# todas as celulas com as paredes fechadas(15)
-# 'Para cada espaço na (width) preencha com 15, cada espaço na (height)'
-
-        self.grid = [
-            [15 for _ in range(width)]
+        # Initialize the maze with all walls closed.
+        self.grid: list[list[int]] = [
+            [ALL_WALLS for _ in range(width)]
             for _ in range(height)
         ]
 
-# Criação duma grid igual, para guardar quais celulas já foram visitadas
-
-        self.visited = [
+        # Initialize a matching grid to track visited cells.
+        self.visited: list[list[bool]] = [
             [False for _ in range(width)]
             for _ in range(height)
         ]
 
-# Iniciamos a string solution, correspondente ao caminho mais rápido encontrado
-# Set de coordenadas reservadas para o padrão 42
-
-        self.solution: str = ''
-        self.pattern_42_cells: set[tuple[int, int]] = set()
-
-# Função que reseta o labirinto antes da generate ser chamada
+        self.solution: str = ""
+        self.pattern_cells: set[tuple[int, int]] = set()
+        self.has_42_pattern: bool = False
 
     def _reset(self) -> None:
+        """
+        Reset the maze before generating a new one.
+
+        Reinitializes the grid, visited cells and solution.
+        """
 
         self.grid = [
-            [15 for _ in range(self._width)]
-            for _ in range(self._height)
+            [ALL_WALLS for _ in range(self.width)]
+            for _ in range(self.height)
         ]
 
         self.visited = [
-            [False for _ in range(self._width)]
-            for _ in range(self._height)
+            [False for _ in range(self.width)]
+            for _ in range(self.height)
         ]
 
         self.solution = ""
-
-# Função que retorna as coordenadas das
-# células vizinha não visitadas de uma determinada célula
 
     def get_neighbours(
             self,
             x: int,
             y: int,
     ) -> list[tuple[int, int, int, int]]:
-        # Retorna uma lista de tuples,
-        # correspondente às direções
+        """
+        Return the unvisited neighbouring cells of a given cell.
+
+        Args:
+            x: X coordinate of the current cell.
+            y: Y coordinate of the current cell.
+
+        Returns:
+            A list of tuples containing the neighbouring cell
+            coordinates and their corresponding wall values.
+        """
+
         neighbours = []
-        # Loop para cada direção
-        for dx, dy, current_wall, opposite_wall in DIRECTIONS:
-            nx = x + dx  # Manipulamos as coordenadas de acordo com as direções
-            ny = y + dy  # adicionando o 'dx' e 'dy'
+
+        # Check each possible direction.
+        for dx, dy, current_wall, opposite_wall, _ in DIRECTIONS:
+            nx = x + dx
+            ny = y + dy
+
+            # Check whether the neighbour is inside the maze
+            # and has not already been visited.
             if (
-                nx >= 0 and
-                nx < self._width and        # Se a coordenada atual
-                ny >= 0 and                 # Estiver dentro da grid
-                ny < self._height and
-                not self.visited[ny][nx]    # E estiver unvisited
+                0 <= nx < self.width and
+                0 <= ny < self.height and
+                not self.visited[ny][nx]
             ):
-                neighbours.append((nx, ny, current_wall, opposite_wall))
-                # Adicionamos à lista de vizinhos
+                neighbours.append(
+                    (nx, ny, current_wall, opposite_wall)
+                )
+
         return neighbours
 
-# Função geradora do labirinto
+    def solve(self) -> str:
+        """
+        Find the shortest path between entry and exit using BFS.
 
-    def generate(self) -> None:
-        # Resetamos o labirinto
+        Returns:
+            A string containing the directions of the shortest path.
+
+        Raises:
+            ValueError: If no path exists between entry and exit.
+        """
+
+        queue = deque([self.entry])
+        visited = {self.entry}
+
+        previous_cell: dict[
+            tuple[int, int],
+            tuple[tuple[int, int], str]
+        ] = {}
+
+        while queue:
+            current = queue.popleft()
+            x, y = current
+            cell = self.grid[y][x]
+
+            # Reconstruct the path once the exit is reached.
+            if current == self.exit_pos:
+                shortest_path = []
+
+                while current != self.entry:
+                    previous, direction = previous_cell[current]
+                    shortest_path.append(direction)
+                    current = previous
+
+                shortest_path.reverse()
+                self.solution = "".join(shortest_path)
+
+                return self.solution
+
+            # Explore all accessible neighbouring cells.
+            for dx, dy, wall, _, direction in DIRECTIONS:
+                nx = x + dx
+                ny = y + dy
+
+                # Skip neighbours separated by a closed wall.
+                if cell & wall:
+                    continue
+
+                # Check boundaries and avoid revisiting cells.
+                if (
+                    0 <= nx < self.width and
+                    0 <= ny < self.height and
+                    (nx, ny) not in visited
+                ):
+                    queue.append((nx, ny))
+                    previous_cell[(nx, ny)] = (current, direction)
+                    visited.add((nx, ny))
+
+        raise ValueError("No path exists between entry and exit")
+
+    def get_solution_coords(self) -> list[tuple[int, int]]:
+        """
+        Return the coordinates followed by the solution path.
+
+        Returns:
+            An ordered list of coordinates, including entry and exit.
+        """
+
+        # Calculate the solution if it has not been generated yet.
+        if not self.solution:
+            self.solve()
+
+        x, y = self.entry
+        solution_coords = [(x, y)]
+
+        # Convert each direction into a coordinate movement.
+        for direction in self.solution:
+            if direction == "N":
+                y -= 1
+            elif direction == "E":
+                x += 1
+            elif direction == "S":
+                y += 1
+            elif direction == "W":
+                x -= 1
+
+            solution_coords.append((x, y))
+
+        return solution_coords
+
+    def generate(self) -> list[list[int]]:
+        """
+        Generate a maze using iterative Depth-First Search.
+
+        Returns:
+            The generated maze as a two-dimensional grid of integers.
+        """
+
+        # Reset the maze before generation.
         self._reset()
-        # Pegamos na coordenada de entrada introduzida
-        start = (self.entry)
-        # Criamos a lista onde vamos guardar os vizinhos
+
+        # Start from the configured entry coordinates.
+        start = self.entry
+
+        # Create a stack to keep track of the exploration path.
         stack: list[tuple[int, int]] = []
-        # Assinalamos a celula start como visitada
+
+        # Mark the starting cell as visited.
         self.visited[start[1]][start[0]] = True
-        # Colocamos a coordenada de partida na stack
+
+        # Add the starting coordinates to the stack.
         stack.append(start)
-        # Loop até a stack estar vazia
+
+        # Continue until every reachable cell has been explored.
         while stack:
-            # -1 examina a ultima coordenada adicionada
+
+            # Examine the most recently added coordinates.
             x, y = stack[-1]
-            # Recolhemos os vizinhos não visitados da celula atual
+
+            # Retrieve the unvisited neighbours of the current cell.
             neighbours = self.get_neighbours(x, y)
 
-            # Se houverem neighbours, selecionamos um na sorte,
-            # definimos as coordenadas da direção e parede,
-            # e usamos bitwise operators para abrir as respetivas portas
-            # da celula atual e oposta
-            # definimos a celula como visited e damos append na stack,
-            # para ser a proxima a ser explorada
-            # caso contrário, removemos a cell da stack, e fazemos backtrack
-
             if neighbours:
+
+                # Randomly select an unvisited neighbouring cell.
                 chosen_neighbour = self._rng.choice(neighbours)
+
                 nx, ny, current_wall, opposite_wall = chosen_neighbour
+
+                # Open the shared wall between the two cells.
                 self.grid[y][x] &= ~current_wall
                 self.grid[ny][nx] &= ~opposite_wall
+
+                # Mark the neighbour as visited and explore it next.
                 self.visited[ny][nx] = True
                 stack.append((nx, ny))
+
             else:
+
+                # Backtrack when no unvisited neighbours remain.
                 stack.pop()
+
+        # Calculate and store the shortest path.
+        self.solution = self.solve()
+
+        return self.grid
 
 
 # def main() -> None:
