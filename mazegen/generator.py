@@ -139,6 +139,38 @@ class MazeGenerator:
         self.pattern_cells: set[tuple[int, int]] = set()
         self.has_42_pattern: bool = False
 
+    def _get_42_pattern(self) -> set[tuple[int, int]]:
+        # Defining the pattern visually
+        pattern = [
+            "#.#.###",
+            "#.#...#",
+            "###.###",
+            "..#.#..",
+            "..#.###"
+        ]
+        # Getting the dimensions of the pattern
+        pattern_height = len(pattern)
+        pattern_width = len(pattern[0])
+        # If the provided grid dimensions cannot support the pattern
+        # we return an empty set
+        if self.width < 9 or self.height < 7:
+            return set()
+        # Coordinates of the first element of the pattern in the grid itself
+        start_x = (self.width - pattern_width) // 2
+        start_y = (self.height - pattern_height) // 2
+        # Initializing the set
+        pattern_cells = set()
+        # For every cell in the pattern, if it is filled,
+        # add the coord to the maze
+        # We use enumerate to get both the index and object in each iteration
+        for y, row in enumerate(pattern):
+            for x, cell in enumerate(row):
+                if cell == "#":
+                    maze_x = start_x + x
+                    maze_y = start_y + y
+                    pattern_cells.add((maze_x, maze_y))
+        return pattern_cells
+
     def _reset(self) -> None:
         """
         Reset the maze before generating a new one.
@@ -157,6 +189,8 @@ class MazeGenerator:
         ]
 
         self.solution = ""
+        self.pattern_cells = set()
+        self.has_42_pattern = False
 
     def get_neighbours(
             self,
@@ -187,7 +221,8 @@ class MazeGenerator:
             if (
                 0 <= nx < self.width and
                 0 <= ny < self.height and
-                not self.visited[ny][nx]
+                not self.visited[ny][nx] and
+                (nx, ny) not in self.pattern_cells
             ):
                 neighbours.append(
                     (nx, ny, current_wall, opposite_wall)
@@ -294,6 +329,16 @@ class MazeGenerator:
 
         # Reset the maze before generation.
         self._reset()
+
+        # Getting the 42 pattern cells
+        self.pattern_cells = self._get_42_pattern()
+        self.has_42_pattern = bool(self.pattern_cells)
+
+        # Checking to see if the pattern cells don't overlap with entry/exit
+        if self.entry in self.pattern_cells:
+            raise ValueError("Entry coords cannot overlap with 42 pattern")
+        if self.exit_pos in self.pattern_cells:
+            raise ValueError("Exit coords cannot overlap with 42 pattern")
 
         # Start from the configured entry coordinates.
         start = self.entry
