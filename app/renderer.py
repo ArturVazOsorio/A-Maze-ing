@@ -7,7 +7,7 @@
 #   By: aantela- <aantela-@student.42porto.com>      +#+  +:+       +#+       #
 #                                                  +#+#+#+#+#+   +#+          #
 #   Created: 2026/12/14 13:11:41 by aantela-            #+#    #+#            #
-#   Updated: 2026/12/14 20:43:12 by aantela-           ###   ########.fr      #
+#   Updated: 2026/12/14 21:05:11 by aantela-           ###   ########.fr      #
 #                                                                             #
 # ########################################################################### #
 
@@ -25,8 +25,8 @@ BLOCK = "██"
 PATTERN_BLOCK = "▓▓"
 EMPTY = "  "
 PATH_MARK = "••"
-ENTRY_MARK = "▶ "
-EXIT_MARK = "★ "
+ENTRY_MARK = "  "
+EXIT_MARK = "  "
 PLAYER_MARK = "● "
 
 
