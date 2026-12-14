@@ -7,7 +7,7 @@
 #   By: aantela- <aantela-@student.42porto.com>      +#+  +:+       +#+       #
 #                                                  +#+#+#+#+#+   +#+          #
 #   Created: 2026/12/14 13:11:41 by aantela-            #+#    #+#            #
-#   Updated: 2026/12/14 20:11:35 by aantela-           ###   ########.fr      #
+#   Updated: 2026/12/14 20:43:12 by aantela-           ###   ########.fr      #
 #                                                                             #
 # ########################################################################### #
 
@@ -16,32 +16,38 @@ from mazegen import EAST, NORTH, SOUTH, WEST
 RESET = "\033[0m"
 CLEAN_SCREEN = "\033[2J\033[H"
 
-COLOR_ENTRY = "\033[92m"
-COLOR_EXIT = "\033[91m"
-COLOR_PATH = "\033[93m"
-COLOR_PLAYER = "\033[96m"
+COLOR_ENTRY = "\033[1;30;48;5;46m"   # Símbolo preto em fundo verde neon
+COLOR_EXIT = "\033[1;97;48;5;196m"   # Símbolo branco em fundo vermelho vivo
+COLOR_PATH = "\033[38;5;226m"        # Caminho amarelo ouro (sem fundo)
+COLOR_PLAYER = "\033[1;30;48;5;51m"  # Símbolo preto em fundo ciano elétrico
 
 BLOCK = "██"
+PATTERN_BLOCK = "▓▓"
 EMPTY = "  "
-PATH_MARK = "··"
-ENTRY_MARK = "E "
-EXIT_MARK = " X"
-PLAYER_MARK = "@ "         # ou "● "
+PATH_MARK = "••"
+ENTRY_MARK = "▶ "
+EXIT_MARK = "★ "
+PLAYER_MARK = "● "
 
 
 WALL_PALETTE: tuple[tuple[str, str], ...] = (
-    ("White", "\033[97m"),
-    ("Cyan", "\033[96m"),
-    ("Blue", "\033[94m"),
-    ("Magenta", "\033[95m"),
-    ("Yellow", "\033[33m")
+    ("Ice White", "\033[38;5;255m"),
+    ("Neon Cyan", "\033[38;5;51m"),
+    ("Royal Blue", "\033[38;5;33m"),
+    ("Electric Purple", "\033[38;5;135m"),
+    ("Sunset Orange", "\033[38;5;208m"),
+    ("Hot Pink", "\033[38;5;205m"),
+    ("Emerald", "\033[38;5;42m"),
+    ("Slate Gray", "\033[38;5;245m"),
 )
 
 PATTERN_PALETTE: tuple[tuple[str, str], ...] = (
-    ("Magenta", "\033[35m"),
-    ("Cyan", "\033[36m"),
-    ("Yellow", "\033[93m"),
-    ("Blue", "\033[34m"),
+    ("Gold", "\033[38;5;220m"),
+    ("Hot Pink", "\033[38;5;205m"),
+    ("Neon Cyan", "\033[38;5;51m"),
+    ("Lime", "\033[38;5;118m"),
+    ("Coral", "\033[38;5;203m"),
+    ("Violet", "\033[38;5;141m"),
 )
 
 
@@ -152,7 +158,7 @@ def render_maze(
         "E": f"{COLOR_ENTRY}{ENTRY_MARK}{RESET}",
         "X": f"{COLOR_EXIT}{EXIT_MARK}{RESET}",
         "P": f"{COLOR_PATH}{PATH_MARK}{RESET}",
-        "4": f"{pattern_ansi}{BLOCK}{RESET}",
+        "4": f"{pattern_ansi}{PATTERN_BLOCK}{RESET}",
         "@": f"{COLOR_PLAYER}{PLAYER_MARK}{RESET}"
     }
 
