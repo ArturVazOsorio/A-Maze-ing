@@ -7,11 +7,7 @@
 #   By: aantela- <aantela-@student.42porto.com>      +#+  +:+       +#+       #
 #                                                  +#+#+#+#+#+   +#+          #
 #   Created: 2026/12/14 13:11:41 by aantela-            #+#    #+#            #
-<<<<<<< HEAD
-#   Updated: 2026/12/14 21:05:11 by aantela-           ###   ########.fr      #
-=======
-#   Updated: 2026/12/14 20:11:35 by aantela-           ###   ########.fr      #
->>>>>>> origin/pedro-part-A
+#   Updated: 2026/12/14 21:28:35 by aantela-           ###   ########.fr      #
 #                                                                             #
 # ########################################################################### #
 
@@ -20,7 +16,6 @@ from mazegen import EAST, NORTH, SOUTH, WEST
 RESET = "\033[0m"
 CLEAN_SCREEN = "\033[2J\033[H"
 
-<<<<<<< HEAD
 COLOR_ENTRY = "\033[1;30;48;5;46m"   # Símbolo preto em fundo verde neon
 COLOR_EXIT = "\033[1;97;48;5;196m"   # Símbolo branco em fundo vermelho vivo
 COLOR_PATH = "\033[38;5;226m"        # Caminho amarelo ouro (sem fundo)
@@ -53,34 +48,6 @@ PATTERN_PALETTE: tuple[tuple[str, str], ...] = (
     ("Lime", "\033[38;5;118m"),
     ("Coral", "\033[38;5;203m"),
     ("Violet", "\033[38;5;141m"),
-=======
-COLOR_ENTRY = "\033[92m"
-COLOR_EXIT = "\033[91m"
-COLOR_PATH = "\033[93m"
-COLOR_PLAYER = "\033[96m"
-
-BLOCK = "██"
-EMPTY = "  "
-PATH_MARK = "··"
-ENTRY_MARK = "E "
-EXIT_MARK = " X"
-PLAYER_MARK = "@ "         # ou "● "
-
-
-WALL_PALETTE: tuple[tuple[str, str], ...] = (
-    ("White", "\033[97m"),
-    ("Cyan", "\033[96m"),
-    ("Blue", "\033[94m"),
-    ("Magenta", "\033[95m"),
-    ("Yellow", "\033[33m")
-)
-
-PATTERN_PALETTE: tuple[tuple[str, str], ...] = (
-    ("Magenta", "\033[35m"),
-    ("Cyan", "\033[36m"),
-    ("Yellow", "\033[93m"),
-    ("Blue", "\033[34m"),
->>>>>>> origin/pedro-part-A
 )
 
 
@@ -191,11 +158,7 @@ def render_maze(
         "E": f"{COLOR_ENTRY}{ENTRY_MARK}{RESET}",
         "X": f"{COLOR_EXIT}{EXIT_MARK}{RESET}",
         "P": f"{COLOR_PATH}{PATH_MARK}{RESET}",
-<<<<<<< HEAD
         "4": f"{pattern_ansi}{PATTERN_BLOCK}{RESET}",
-=======
-        "4": f"{pattern_ansi}{BLOCK}{RESET}",
->>>>>>> origin/pedro-part-A
         "@": f"{COLOR_PLAYER}{PLAYER_MARK}{RESET}"
     }
 
