@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 
 """
-Maze generation and pathfinding module.
+Maze generation and path finding module.
 
 Provides the MazeGenerator class, which generates mazes using
 Depth-First Search (DFS) and finds shortest paths using
@@ -76,7 +76,40 @@ class MazeGenerator:
             perfect: Whether to generate a perfect maze.
             seed: Random seed for reproducible generation.
         """
+# validation for user make teste
+        if type(width) is not int or type(height) is not int:
+            raise TypeError("Dimensions must be an int")
+        if width <= 0 or height <= 0:
+            raise ValueError("Maze dimensions must be positive")
 
+        if exit_pos is None:
+            exit_pos = (width - 1, height - 1)
+
+        if not isinstance(entry, tuple) or not isinstance(exit_pos, tuple):
+            raise TypeError("Entry and exit points must be tuples")
+        if (
+            len(entry) != 2
+            or len(exit_pos) != 2
+            or not all(type(coord) is int for coord in entry)
+            or not all(type(coord) is int for coord in exit_pos)
+        ):
+            raise TypeError(
+                "Entry and exit points must be tuples containing 2 ints"
+            )
+        if not (
+            0 <= entry[0] < width
+            and 0 <= entry[1] < height
+            and 0 <= exit_pos[0] < width
+            and 0 <= exit_pos[1] < height
+        ):
+            raise ValueError("Entry and exit point need to be within the maze")
+        if entry == exit_pos:
+            raise ValueError("Entry and exit must be different")
+        if not isinstance(perfect, bool):
+            raise TypeError("Perfect must be a bool")
+        if seed is not None and type(seed) is not int:
+            raise TypeError("Seed must be int or None")
+# end of validation
         self.width: int = width
         self.height: int = height
 
@@ -142,7 +175,7 @@ class MazeGenerator:
             coordinates and their corresponding wall values.
         """
 
-        neighbours = []
+        neighbours: list[tuple[int, int, int, int]] = []
 
         # Check each possible direction.
         for dx, dy, current_wall, opposite_wall, _ in DIRECTIONS:
@@ -188,7 +221,7 @@ class MazeGenerator:
 
             # Reconstruct the path once the exit is reached.
             if current == self.exit_pos:
-                shortest_path = []
+                shortest_path: list[str] = []
 
                 while current != self.entry:
                     previous, direction = previous_cell[current]
@@ -307,18 +340,3 @@ class MazeGenerator:
         self.solution = self.solve()
 
         return self.grid
-
-
-# def main() -> None:
-#    generator = MazeGenerator(5, 5, (0, 0), (4, 4))
-#    generator.generate()
-
-#    for row in generator.grid:
-#        print(row)
-#    print()
-#    for row in generator.visited:
-#        print(row)
-
-
-# if __name__ == "__main__":
-#    main()

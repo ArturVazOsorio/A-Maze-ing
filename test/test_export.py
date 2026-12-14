@@ -10,11 +10,18 @@ from mazegen import MazeGenerator
 
 def test_export_generated_maze(tmp_path: Path) -> None:
     """Verify exporting a real generated maze produces the exact 42 format."""
-    gen = MazeGenerator(width=5, height=4, entry=(0, 0), exit=(4, 3), seed=42)
+    gen = MazeGenerator(
+        width=5,
+        height=4,
+        entry=(0, 0),
+        exit_pos=(4, 3),
+        perfect=True,
+        seed=42
+        )
     gen.generate()
 
     out_file = tmp_path / "maze.txt"
-    export_maze(str(out_file), gen.grid, gen.entry, gen.exit, "EEESS")
+    export_maze(str(out_file), gen.grid, gen.entry, gen.exit_pos, "EEESS")
 
     lines = out_file.read_text(encoding="utf-8").splitlines()
     assert len(lines) == 4 + 1 + 3

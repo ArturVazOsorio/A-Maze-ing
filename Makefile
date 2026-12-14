@@ -43,7 +43,11 @@ fclean: clean
 
 re: fclean install
 
+build: clean
+	$(VENV_PYTHON) -m build --wheel
+	cp dist/mazegen-1.0.0-py3-none-any.whl .
+	
 teste:
 	$(VENV_PYTHON) -m pytest -v
 
-.PHONY: install run debug lint lint-strict clean fclean re
+.PHONY: install run debug lint lint-strict clean fclean re teste build
