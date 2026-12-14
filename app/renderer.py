@@ -7,7 +7,7 @@
 #   By: aantela- <aantela-@student.42porto.com>      +#+  +:+       +#+       #
 #                                                  +#+#+#+#+#+   +#+          #
 #   Created: 2026/12/14 13:11:41 by aantela-            #+#    #+#            #
-#   Updated: 2026/12/14 14:49:20 by aantela-           ###   ########.fr      #
+#   Updated: 2026/12/14 20:11:35 by aantela-           ###   ########.fr      #
 #                                                                             #
 # ########################################################################### #
 
@@ -25,7 +25,7 @@ BLOCK = "██"
 EMPTY = "  "
 PATH_MARK = "··"
 ENTRY_MARK = "E "
-EXIT_MARK = "X "
+EXIT_MARK = " X"
 PLAYER_MARK = "@ "         # ou "● "
 
 
@@ -194,6 +194,6 @@ def format_menu(
         f"2. Show/Hide shortest path (currently: {path_status})\n"
         f"3. Rotate wall color (currently: {wall_name})\n"
         f"4. Rotate '42' pattern color (currently: {pattern_name})\n"
-        f"5. Play maze (WASD)"
+        f"5. Play maze (WASD)\n"
         "6. Quit\n"
     )
