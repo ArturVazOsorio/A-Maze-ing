@@ -7,7 +7,11 @@
 #   By: aantela- <aantela-@student.42porto.com>      +#+  +:+       +#+       #
 #                                                  +#+#+#+#+#+   +#+          #
 #   Created: 2026/12/14 19:30:42 by aantela-            #+#    #+#            #
+<<<<<<< HEAD
 #   Updated: 2026/12/14 20:44:29 by aantela-           ###   ########.fr      #
+=======
+#   Updated: 2026/12/14 20:07:09 by aantela-           ###   ########.fr      #
+>>>>>>> origin/pedro-part-A
 #                                                                             #
 # ########################################################################### #
 
@@ -90,7 +94,11 @@ def _interactive_loop(
         )
         if not generator.has_42_pattern:
             print(
+<<<<<<< HEAD
                 f"\nNotice: Maze size ({config.width}x{config.height}) "
+=======
+                f"\n Notice: Maze size ({config.width}x{config.height}) "
+>>>>>>> origin/pedro-part-A
                 "does not display the '42' pattern."
             )
         if status_msg:

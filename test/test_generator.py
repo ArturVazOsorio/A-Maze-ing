@@ -2,15 +2,64 @@
 
 from collections import deque
 from typing import Any
+from mazegen import EAST, WEST, SOUTH, NORTH, ALL_WALLS
+from mazegen import DIRECTIONS
 
 import pytest
 
 from mazegen import MazeGenerator
 
-NORTH = 1
-EAST = 2
-SOUTH = 4
-WEST = 8
+
+def reference_bfs(generator: MazeGenerator) -> str:
+    start = generator.entry
+    exit_pos = generator.exit_pos
+    grid = generator.grid
+
+    queue = deque([start])
+    visited = {start}
+
+    previous_cell = {}
+
+    while queue:
+        x, y = queue.popleft()
+
+        if (x, y) == exit_pos:
+            break
+
+        for dx, dy, wall, opposite_wall, direction in DIRECTIONS:
+            nx = x + dx
+            ny = y + dy
+
+            if not (0 <= nx < generator.width):
+                continue
+
+            if not (0 <= ny < generator.height):
+                continue
+
+            if (nx, ny) in visited:
+                continue
+
+            if grid[y][x] & wall:
+                continue
+
+            visited.add((nx, ny))
+            previous_cell[(nx, ny)] = ((x, y), direction)
+            queue.append((nx, ny))
+
+    if exit_pos not in visited:
+        raise ValueError("No path found")
+
+    path = []
+    current = exit_pos
+
+    while current != start:
+        previous, direction = previous_cell[current]
+        path.append(direction)
+        current = previous
+
+    path.reverse()
+
+    return "".join(path)
 
 
 def _has_open_3x3(grid: list[list[int]]) -> bool:
@@ -113,7 +162,12 @@ def test_perfect_maze_structure_and_connectivity() -> None:
     )
     gen.generate()
 
-    assert all(all(row) for row in gen.visited)
+    for y in range(height):
+        for x in range(width):
+            if (x, y) not in gen.pattern_cells:
+                assert gen.visited[y][x], (
+                    f"Cell ({x}, {y}) was not visited"
+                )
 
     connections = 0
     for y in range(height):
@@ -132,10 +186,12 @@ def test_perfect_maze_structure_and_connectivity() -> None:
                 if south_open:
                     connections += 1
 
-    assert connections == width * height - 1
+    vertices = width * height - len(gen.pattern_cells)
+
+    assert connections == vertices - 1
 
     reachable = _reachable_cells(gen.grid, entry)
-    assert len(reachable) == width * height
+    assert len(reachable) == vertices
     assert exit_pos in reachable
     assert not _has_open_3x3(gen.grid)
 
@@ -163,7 +219,9 @@ def test_large_maze_no_recursion_error() -> None:
     gen.generate()
 
     reachable = _reachable_cells(gen.grid, (0, 0))
-    assert len(reachable) == width * height
+    expected_cells = width * height - len(gen.pattern_cells)
+
+    assert len(reachable) == expected_cells
     assert not _has_open_3x3(gen.grid)
 
 
@@ -176,3 +234,340 @@ def test_regenerate_resets_cleanly() -> None:
     gen.generate()
     assert len(_reachable_cells(gen.grid, (0, 0))) == 64
     assert gen.grid != first_grid
+
+
+def test_pattern() -> None:
+    generator = MazeGenerator(15, 15)
+    pattern_cells = generator._get_42_pattern()
+
+    for y in range(generator.height):
+        for x in range(generator.width):
+            if (x, y) in pattern_cells:
+                print("#", end=" ")
+            else:
+                print(".", end=" ")
+        print()
+
+
+def test_pattern_dimensions() -> None:
+    # Pattern should not fit.
+    small_maze = MazeGenerator(8, 6)
+    assert small_maze._get_42_pattern() == set()
+    print("[PASS] Pattern correctly omitted for 8x6 maze")
+
+    # Pattern should fit at the minimum dimensions.
+    minimum_maze = MazeGenerator(9, 7)
+    assert minimum_maze._get_42_pattern()
+    print("[PASS] Pattern correctly generated for 9x7 maze")
+
+    # Pattern should also fit in larger mazes.
+    large_maze = MazeGenerator(20, 15)
+    assert large_maze._get_42_pattern()
+    print("[PASS] Pattern correctly generated for 20x15 maze")
+
+
+def test_pattern_collision() -> None:
+    generator = MazeGenerator(15, 15)
+    pattern_cells = generator._get_42_pattern()
+
+    pattern_cell = next(iter(pattern_cells))
+    generator.entry = pattern_cell
+
+    try:
+        generator.generate()
+        assert False, "Expected ValueError for entry collision"
+    except ValueError:
+        print("[PASS] Entry collision correctly rejected")
+
+
+def test_exit_pattern_collision() -> None:
+    generator = MazeGenerator(15, 15)
+    pattern_cells = generator._get_42_pattern()
+
+    pattern_cell = next(iter(pattern_cells))
+    generator.exit_pos = pattern_cell
+
+    with pytest.raises(ValueError):
+        generator.generate()
+
+    print("[PASS] Exit collision correctly rejected")
+
+
+def test_pattern_connectivity() -> None:
+    dimensions = [
+        (9, 7),
+        (15, 15),
+        (20, 15),
+    ]
+
+    for width, height in dimensions:
+        generator = MazeGenerator(
+            width,
+            height,
+            entry=(0, 0),
+            seed=42,
+        )
+
+        generator.generate()
+
+        for y in range(height):
+            for x in range(width):
+                if (x, y) not in generator.pattern_cells:
+                    assert generator.visited[y][x], (
+                        f"Cell ({x}, {y}) was not visited "
+                        f"in a {width}x{height} maze"
+                    )
+
+        print(
+            f"[PASS] All non-pattern cells reachable "
+            f"in {width}x{height} maze"
+        )
+
+
+def test_wall_consistency() -> None:
+    generator = MazeGenerator(15, 15, seed=42)
+    grid = generator.generate()
+
+    for y in range(generator.height):
+        for x in range(generator.width):
+
+            # Check the wall shared with the cell to the east.
+            if x + 1 < generator.width:
+                east_wall = bool(grid[y][x] & EAST)
+                west_wall = bool(grid[y][x + 1] & WEST)
+
+                assert east_wall == west_wall, (
+                    f"Wall mismatch between ({x}, {y}) "
+                    f"and ({x + 1}, {y})"
+                )
+
+            # Check the wall shared with the cell to the south.
+            if y + 1 < generator.height:
+                south_wall = bool(grid[y][x] & SOUTH)
+                north_wall = bool(grid[y + 1][x] & NORTH)
+
+                assert south_wall == north_wall, (
+                    f"Wall mismatch between ({x}, {y}) "
+                    f"and ({x}, {y + 1})"
+                )
+
+    print("[PASS] All internal walls are consistent")
+
+
+def test_external_walls() -> None:
+    generator = MazeGenerator(15, 15, seed=42)
+    grid = generator.generate()
+
+    # Check left and right boundaries.
+    for y in range(generator.height):
+        assert grid[y][0] & WEST
+        assert grid[y][generator.width - 1] & EAST
+
+    # Check top and bottom boundaries.
+    for x in range(generator.width):
+        assert grid[0][x] & NORTH
+        assert grid[generator.height - 1][x] & SOUTH
+
+    print("[PASS] All external boundaries remain closed")
+
+
+def test_pattern_walls() -> None:
+    generator = MazeGenerator(15, 15, seed=42)
+    grid = generator.generate()
+
+    for x, y in generator.pattern_cells:
+        assert grid[y][x] == ALL_WALLS, (
+            f"Pattern cell ({x}, {y}) has an open wall"
+        )
+
+    print("[PASS] All 42 pattern cells remain completely closed")
+
+
+def test_if_perfect_maze() -> None:
+    generator = MazeGenerator(15, 15, perfect=True, seed=42)
+    grid = generator.generate()
+
+    # Count all traversable cells.
+    vertices = 0
+
+    for y in range(generator.height):
+        for x in range(generator.width):
+            if (x, y) not in generator.pattern_cells:
+                vertices += 1
+
+    # Count all open internal passages.
+    edges = 0
+
+    for y in range(generator.height):
+        for x in range(generator.width):
+            if (x, y) in generator.pattern_cells:
+                continue
+
+            # Check the eastern passage.
+            if x + 1 < generator.width:
+                if not (grid[y][x] & EAST):
+                    edges += 1
+
+            # Check the southern passage.
+            if y + 1 < generator.height:
+                if not (grid[y][x] & SOUTH):
+                    edges += 1
+
+    assert edges == vertices - 1, (
+        f"Expected {vertices - 1} passages, found {edges}"
+    )
+
+    print(
+        f"[PASS] Perfect maze: {vertices} cells, "
+        f"{edges} passages, no cycles"
+    )
+
+
+def test_solver_valid_path() -> None:
+    generator = MazeGenerator(
+        15,
+        15,
+        entry=(0, 0),
+        exit_pos=(14, 14),
+        perfect=True,
+        seed=42,
+    )
+
+    generator.generate()
+
+    # Get the solution as a sequence of directions.
+    solution = generator.solve()
+
+    # Verify that only valid directions are returned.
+    assert all(direction in "NESW" for direction in solution)
+
+    # Get the coordinates visited by the solution.
+    coordinates = generator.get_solution_coords()
+
+    # The solution must start at the entry and end at the exit.
+    assert coordinates[0] == generator.entry
+    assert coordinates[-1] == generator.exit_pos
+
+    # Each movement must correspond to exactly one direction.
+    assert len(coordinates) == len(solution) + 1
+
+    print(
+        f"[PASS] Solver found a valid path of "
+        f"{len(solution)} steps"
+    )
+
+
+def test_solver_respects_walls() -> None:
+    generator = MazeGenerator(
+        15,
+        15,
+        entry=(0, 0),
+        exit_pos=(14, 14),
+        perfect=True,
+        seed=42,
+    )
+
+    grid = generator.generate()
+    coordinates = generator.get_solution_coords()
+
+    for index in range(len(coordinates) - 1):
+        x, y = coordinates[index]
+        next_x, next_y = coordinates[index + 1]
+
+        dx = next_x - x
+        dy = next_y - y
+
+        if dx == 0 and dy == -1:
+            wall = NORTH
+        elif dx == 1 and dy == 0:
+            wall = EAST
+        elif dx == 0 and dy == 1:
+            wall = SOUTH
+        elif dx == -1 and dy == 0:
+            wall = WEST
+        else:
+            assert False, (
+                f"Invalid movement from ({x}, {y}) "
+                f"to ({next_x}, {next_y})"
+            )
+
+        assert not (grid[y][x] & wall), (
+            f"Solution crosses a closed wall at ({x}, {y})"
+        )
+
+    print("[PASS] Every solution movement follows an open passage")
+
+
+def test_solver_shortest_path() -> None:
+    generator = MazeGenerator(
+        15,
+        15,
+        entry=(0, 0),
+        exit_pos=(14, 14),
+        perfect=True,
+        seed=42,
+    )
+
+    generator.generate()
+
+    actual_solution = generator.solve()
+    reference_solution = reference_bfs(generator)
+
+    assert len(actual_solution) == len(reference_solution), (
+        f"Expected shortest path length {len(reference_solution)}, "
+        f"got {len(actual_solution)}"
+    )
+
+    print(
+        f"[PASS] BFS shortest path verified: "
+        f"{len(actual_solution)} steps"
+    )
+
+
+def test_multiple_configurations() -> None:
+    configurations = [
+        (9, 7, (0, 0), (8, 6), 42),
+        (15, 15, (0, 0), (14, 14), 123),
+        (20, 12, (0, 11), (19, 0), 999),
+        (25, 20, (12, 0), (12, 19), 7),
+    ]
+
+    for width, height, entry, exit_pos, seed in configurations:
+        generator = MazeGenerator(
+            width,
+            height,
+            entry=entry,
+            exit_pos=exit_pos,
+            perfect=True,
+            seed=seed,
+        )
+
+        generator.generate()
+
+        # Verify that every non-pattern cell is reachable.
+        for y in range(height):
+            for x in range(width):
+                if (x, y) not in generator.pattern_cells:
+                    assert generator.visited[y][x], (
+                        f"Unreachable cell ({x}, {y}) "
+                        f"in {width}x{height} maze"
+                    )
+
+        # Compare the actual solver against independent BFS.
+        actual_solution = generator.solve()
+        reference_solution = reference_bfs(generator)
+
+        assert len(actual_solution) == len(reference_solution), (
+            f"Shortest path mismatch in {width}x{height} maze"
+        )
+
+        # Verify that the solution reaches the correct exit.
+        coordinates = generator.get_solution_coords()
+
+        assert coordinates[0] == entry
+        assert coordinates[-1] == exit_pos
+
+        print(
+            f"[PASS] {width}x{height}, seed={seed}, "
+            f"path={len(actual_solution)} steps"
+        )

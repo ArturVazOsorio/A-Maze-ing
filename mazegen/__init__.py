@@ -1,5 +1,6 @@
 from .generator import (
     MazeGenerator,
+    DIRECTIONS,
     NORTH,
     EAST,
     SOUTH,
@@ -9,6 +10,7 @@ from .generator import (
 
 __all__ = [
     "MazeGenerator",
+    "DIRECTIONS",
     "NORTH",
     "EAST",
     "SOUTH",
