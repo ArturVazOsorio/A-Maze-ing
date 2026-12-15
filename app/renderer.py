@@ -7,7 +7,7 @@
 #   By: aantela- <aantela-@student.42porto.com>      +#+  +:+       +#+       #
 #                                                  +#+#+#+#+#+   +#+          #
 #   Created: 2026/12/14 13:11:41 by aantela-            #+#    #+#            #
-#   Updated: 2026/12/14 21:28:35 by aantela-           ###   ########.fr      #
+#   Updated: 2026/12/15 19:58:48 by aantela-           ###   ########.fr      #
 #                                                                             #
 # ########################################################################### #
 
@@ -86,6 +86,10 @@ def _build_canvas(
 
             if (x, y) in pattern_cells:
                 canvas[c_y][c_x] = "4"
+                if (x + 1, y) in pattern_cells:
+                    canvas[c_y][c_x + 1] = "4"
+                if (x, y + 1) in pattern_cells:
+                    canvas[c_y + 1][c_x] = "4"
                 continue
 
             canvas[c_y][c_x] = " "
