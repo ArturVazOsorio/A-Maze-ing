@@ -7,14 +7,21 @@
 #   By: aantela- <aantela-@student.42porto.com>      +#+  +:+       +#+       #
 #                                                  +#+#+#+#+#+   +#+          #
 #   Created: 2026/12/14 13:11:41 by aantela-            #+#    #+#            #
-#   Updated: 2026/12/15 19:58:48 by aantela-           ###   ########.fr      #
+#   Updated: 2026/12/15 20:35:19 by aantela-           ###   ########.fr      #
 #                                                                             #
 # ########################################################################### #
 
 from mazegen import EAST, NORTH, SOUTH, WEST
+from collections.abc import Callable
+import time
 
 RESET = "\033[0m"
 CLEAN_SCREEN = "\033[2J\033[H"
+
+CURSOR_HOME = "\033[H"
+HIDE_CURSOR = "\033[?25l"
+SHOW_CURSOR = "\033[?25h"
+CLEAR_LINE = "\033[K"
 
 COLOR_ENTRY = "\033[1;30;48;5;46m"   # Símbolo preto em fundo verde neon
 COLOR_EXIT = "\033[1;97;48;5;196m"   # Símbolo branco em fundo vermelho vivo
@@ -54,6 +61,21 @@ PATTERN_PALETTE: tuple[tuple[str, str], ...] = (
 def clear_screen() -> None:
     """Clear the terminal screen and move the cursor to the top-left corner."""
     print(CLEAN_SCREEN, end="", flush=True)
+
+
+def move_cursor_home() -> None:
+    """Move cursor to top-left corner without clearing (avoids flicker)."""
+    print(CURSOR_HOME, end="", flush=True)
+
+
+def hide_cursor() -> None:
+    """Hide the terminal cursor during animations and Play Mode."""
+    print(HIDE_CURSOR, end="", flush=True)
+
+
+def show_cursor() -> None:
+    """Restore the terminal cursor visibility."""
+    print(SHOW_CURSOR, end="", flush=True)
 
 
 def _build_canvas(
@@ -180,30 +202,88 @@ def render_maze(
     )
 
 
+def make_animation_callback(
+    entry: tuple[int, int],
+    exit_pos: tuple[int, int],
+    wall_color_index: int = 0,
+    pattern_color_index: int = 0,
+    delay: float = 0.02,
+) -> Callable[[list[list[int]], set[tuple[int, int]]], None]:
+    """Create a flicker-free frame callback for live maze generation."""
+
+    def _on_step(
+        current_grid: list[list[int]],
+        current_pattern: set[tuple[int, int]],
+    ) -> None:
+        frame = render_maze(
+            grid=current_grid,
+            entry=entry,
+            exit_pos=exit_pos,
+            pattern_cells=current_pattern,
+            show_path=False,
+            wall_color_index=wall_color_index,
+            pattern_color_index=pattern_color_index,
+        )
+        print(f"{CURSOR_HOME}{frame}", end="", flush=True)
+        time.sleep(delay)
+
+    return _on_step
+
+
+def animate_solution(
+    grid: list[list[int]],
+    entry: tuple[int, int],
+    exit_pos: tuple[int, int],
+    solution_coords: list[tuple[int, int]],
+    pattern_cells: set[tuple[int, int]],
+    wall_color_index: int = 0,
+    pattern_color_index: int = 0,
+    delay: float = 0.02,
+) -> None:
+    """Animate the BFS shortest path growing step by step without flicker."""
+    if not solution_coords:
+        return
+
+    clear_screen()
+    hide_cursor()
+    try:
+        for step in range(1, len(solution_coords) + 1):
+            frame = render_maze(
+                grid=grid,
+                entry=entry,
+                exit_pos=exit_pos,
+                solution_coords=solution_coords[:step],
+                pattern_cells=pattern_cells,
+                show_path=True,
+                wall_color_index=wall_color_index,
+                pattern_color_index=pattern_color_index,
+            )
+            print(f"{CURSOR_HOME}{frame}", end="", flush=True)
+            time.sleep(delay)
+    finally:
+        show_cursor()
+
+
 def format_menu(
     show_path: bool,
     wall_color_index: int,
     pattern_color_index: int,
+    animate: bool = False,
 ) -> str:
-    """Return the formatted interactive CLI menu string.
-    Args:
-        show_path: Current visibility state of the shortest path.
-        wall_color_index: Current index in WALL_PALETTE.
-        pattern_color_index: Current index in PATTERN_PALETTE.
-    Returns:
-        formatted multi-line menu text
-    """
+    """Return the formatted interactive CLI menu string."""
     wall_name, _ = WALL_PALETTE[wall_color_index % len(WALL_PALETTE)]
     pattern_name, _ = PATTERN_PALETTE[
         pattern_color_index % len(PATTERN_PALETTE)
     ]
     path_status = "ON" if show_path else "OFF"
+    anim_status = "ON" if animate else "OFF"
     return (
         "\n=== A-Maze-ing Menu ===\n"
         "1. Re-generate a new maze\n"
         f"2. Show/Hide shortest path (currently: {path_status})\n"
         f"3. Rotate wall color (currently: {wall_name})\n"
         f"4. Rotate '42' pattern color (currently: {pattern_name})\n"
-        f"5. Play maze (WASD)\n"
-        "6. Quit\n"
+        "5. Play maze (WASD)\n"
+        f"6. Toggle animation (currently: {anim_status})\n"
+        "7. Quit\n"
     )

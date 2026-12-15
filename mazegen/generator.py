@@ -10,6 +10,7 @@ Breadth-First Search (BFS).
 
 import random
 from collections import deque
+from collections.abc import Callable
 
 
 # Each direction is represented by a bit.
@@ -319,7 +320,12 @@ class MazeGenerator:
 
         return solution_coords
 
-    def generate(self) -> list[list[int]]:
+    def generate(
+        self,
+        on_step: Callable[
+            [list[list[int]], set[tuple[int, int]]], None
+        ] | None = None,
+    ) -> list[list[int]]:
         """
         Generate a maze using iterative Depth-First Search.
 
@@ -375,6 +381,9 @@ class MazeGenerator:
                 # Mark the neighbour as visited and explore it next.
                 self.visited[ny][nx] = True
                 stack.append((nx, ny))
+
+                if on_step is not None:
+                    on_step(self.grid, self.pattern_cells)
 
             else:
 

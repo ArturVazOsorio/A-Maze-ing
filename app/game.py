@@ -7,7 +7,7 @@
 #   By: aantela- <aantela-@student.42porto.com>      +#+  +:+       +#+       #
 #                                                  +#+#+#+#+#+   +#+          #
 #   Created: 2026/12/14 14:21:01 by aantela-            #+#    #+#            #
-#   Updated: 2026/12/14 14:47:43 by aantela-           ###   ########.fr      #
+#   Updated: 2026/12/15 20:13:24 by aantela-           ###   ########.fr      #
 #                                                                             #
 # ########################################################################### #
 
@@ -16,9 +16,15 @@
 import sys
 import termios
 import tty
-
 from mazegen import EAST, NORTH, SOUTH, WEST
-from .renderer import clear_screen, render_maze
+from .renderer import (
+    CLEAR_LINE,
+    clear_screen,
+    hide_cursor,
+    move_cursor_home,
+    render_maze,
+    show_cursor,
+)
 
 KEY_MOVES: dict[str, tuple[int, int, int]] = {
     "w": (0, -1, NORTH),
@@ -123,45 +129,50 @@ def play_maze(
     show_hint = False
     optimal_steps = max(len(solution_coords) - 1, 0)
 
-    while True:
-        clear_screen()
-        print(
-            render_maze(
-                grid=grid,
-                entry=entry,
-                exit_pos=exit_pos,
-                solution_coords=solution_coords,
-                pattern_cells=pattern_cells,
-                show_path=show_hint,
-                wall_color_index=wall_color_index,
-                pattern_color_index=pattern_color_index,
-                player_pos=player_pos,
-            )
-        )
-
-        if player_pos == exit_pos:
+    clear_screen()
+    hide_cursor()
+    try:
+        while True:
+            move_cursor_home()
             print(
-                f"\nVictory! Escaped in {steps} steps "
-                f"(shortest path: {optimal_steps} steps)."
+                render_maze(
+                    grid=grid,
+                    entry=entry,
+                    exit_pos=exit_pos,
+                    solution_coords=solution_coords,
+                    pattern_cells=pattern_cells,
+                    show_path=show_hint,
+                    wall_color_index=wall_color_index,
+                    pattern_color_index=pattern_color_index,
+                    player_pos=player_pos,
+                )
             )
-            print("Press any key to return to the menu...")
-            read_key()
-            return
 
-        hint_status = "ON" if show_hint else "OFF"
-        print(
-            f"\n[Play Mode] Steps: {steps} | Move: WASD / Arrows | "
-            f"Hint (H): {hint_status} | Quit: Q"
-        )
+            if player_pos == exit_pos:
+                print(
+                    f"\nVictory! Escaped in {steps} steps "
+                    f"(shortest path: {optimal_steps} steps).{CLEAR_LINE}"
+                )
+                print(f"Press any key to return to the menu...{CLEAR_LINE}")
+                read_key()
+                return
 
-        key = read_key()
-        if key in ("q", "Q", "\x03", "\x04"):
-            return
-        if key in ("h", "H"):
-            show_hint = not show_hint
-            continue
+            hint_status = "ON" if show_hint else "OFF"
+            print(
+                f"\n[Play Mode] Steps: {steps} | Move: WASD / Arrows | "
+                f"Hint (H): {hint_status} | Quit: Q{CLEAR_LINE}"
+            )
 
-        next_pos = try_move(grid, player_pos, key)
-        if next_pos != player_pos:
-            player_pos = next_pos
-            steps += 1
+            key = read_key()
+            if key in ("q", "Q", "\x03", "\x04"):
+                return
+            if key in ("h", "H"):
+                show_hint = not show_hint
+                continue
+
+            next_pos = try_move(grid, player_pos, key)
+            if next_pos != player_pos:
+                player_pos = next_pos
+                steps += 1
+    finally:
+        show_cursor()
