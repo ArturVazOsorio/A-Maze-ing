@@ -114,9 +114,6 @@ class MazeGenerator:
         self.width: int = width
         self.height: int = height
 
-        if exit_pos is None:
-            exit_pos = (width - 1, height - 1)
-
         self.entry: tuple[int, int] = entry
         self.exit_pos: tuple[int, int] = exit_pos
         self.perfect: bool = perfect
@@ -143,8 +140,8 @@ class MazeGenerator:
     def _get_42_pattern(self) -> set[tuple[int, int]]:
         # Defining the pattern visually
         pattern = [
-            "#.#.###",
-            "#.#...#",
+            "#...###",
+            "#.....#",
             "###.###",
             "..#.#..",
             "..#.###"
