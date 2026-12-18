@@ -7,7 +7,7 @@
 #   By: aantela- <aantela-@student.42porto.com>      +#+  +:+       +#+       #
 #                                                  +#+#+#+#+#+   +#+          #
 #   Created: 2026/12/14 19:30:42 by aantela-            #+#    #+#            #
-#   Updated: 2026/12/14 20:07:09 by aantela-           ###   ########.fr      #
+#   Updated: 2026/12/15 20:39:12 by aantela-           ###   ########.fr      #
 #                                                                             #
 # ########################################################################### #
 
@@ -24,6 +24,10 @@ from app import (
     load_config,
     play_maze,
     render_maze,
+    animate_solution,
+    make_animation_callback,
+    show_cursor,
+    hide_cursor,
 )
 from mazegen import MazeGenerator
 
@@ -31,6 +35,9 @@ from mazegen import MazeGenerator
 def _generate_and_export(
     generator: MazeGenerator,
     config: MazeConfig,
+    animate: bool = False,
+    wall_color_idx: int = 0,
+    pattern_color_idx: int = 0,
 ) -> list[tuple[int, int]]:
     """ Generate a maze, save it to the configured output file, and get path.
 
@@ -45,7 +52,23 @@ def _generate_and_export(
         ExportError: If writing the output file fails.
         ValueError: If maze generation or pathfinding fails.
     """
-    generator.generate()
+    if animate:
+        delay = max(0.002, min(0.03, 2.0 / (config.width * config.height)))
+        clear_screen()
+        hide_cursor()
+        try:
+            callback = make_animation_callback(
+                entry=generator.entry,
+                exit_pos=generator.exit_pos,
+                wall_color_index=wall_color_idx,
+                pattern_color_index=pattern_color_idx,
+                delay=delay,
+            )
+            generator.generate(on_step=callback)
+        finally:
+            show_cursor()
+    else:
+        generator.generate()
     coords = generator.get_solution_coords()
     export_maze(
         output_file=config.output_file,
@@ -70,6 +93,7 @@ def _interactive_loop(
         solution_coords: Shortest path coordinates for the current maze.
     """
     show_path = False
+    animate = False
     wall_color_idx = 0
     pattern_color_idx = 0
     status_msg = f"Maze exported to '{config.output_file}'."
@@ -90,28 +114,46 @@ def _interactive_loop(
         )
         if not generator.has_42_pattern:
             print(
-                f"\n Notice: Maze size ({config.width}x{config.height}) "
+                f"\nNotice: Maze size ({config.width}x{config.height}) "
                 "does not display the '42' pattern."
             )
         if status_msg:
             print(f"\n{status_msg}")
             status_msg = ""
 
-        print(format_menu(show_path, wall_color_idx, pattern_color_idx))
+        print(
+            format_menu(show_path, wall_color_idx, pattern_color_idx, animate)
+            )
 
         try:
-            choice = input("Choose an option (1-6): ").strip()
+            choice = input("Choose an option (1-7): ").strip()
         except (EOFError, KeyboardInterrupt):
             print("\nExiting A-Maze-Ing.")
             return
 
         if choice == "1":
-            solution_coords = _generate_and_export(generator, config)
+            solution_coords = _generate_and_export(
+                generator,
+                config,
+                animate=animate,
+                wall_color_idx=wall_color_idx,
+                pattern_color_idx=pattern_color_idx,
+            )
             status_msg = (
                 f"New maze generated and exported to '{config.output_file}'."
             )
         elif choice == "2":
             show_path = not show_path
+            if show_path and animate:
+                animate_solution(
+                    grid=generator.grid,
+                    entry=generator.entry,
+                    exit_pos=generator.exit_pos,
+                    solution_coords=solution_coords,
+                    pattern_cells=generator.pattern_cells,
+                    wall_color_index=wall_color_idx,
+                    pattern_color_index=pattern_color_idx,
+                )
         elif choice == "3":
             wall_color_idx += 1
         elif choice == "4":
@@ -127,10 +169,15 @@ def _interactive_loop(
                 pattern_color_index=pattern_color_idx,
             )
         elif choice == "6":
+            animate = not animate
+            status_msg = (
+                f"Animation turned {'ON' if animate else 'OFF'}."
+            )
+        elif choice == "7":
             print("Goodbye!")
             return
         else:
-            status_msg = "Invalid choice. Please enter a number from 1 to 6."
+            status_msg = "Invalid choice. Please enter a number from 1 to 7."
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -172,4 +219,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

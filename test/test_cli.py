@@ -1,0 +1,169 @@
+"""End-to-end CLI integration and edge-case tests for a_maze_ing.py."""
+
+from pathlib import Path
+
+import pytest
+
+from a_maze_ing import main
+
+
+def _write_config(
+    tmp_path: Path,
+    width: int = 8,
+    height: int = 6,
+    entry: str = "0,0",
+    exit_pos: str = "7,5",
+    perfect: str = "True",
+    seed: str = "42",
+    output_file: str | None = None,
+) -> tuple[Path, Path]:
+    """Create a temporary config.txt and return (config_path, output_path)."""
+    out_path = (
+        Path(output_file) if output_file is not None else tmp_path / "maze.txt"
+    )
+    cfg_path = tmp_path / "config.txt"
+    cfg_path.write_text(
+        f"WIDTH={width}\n"
+        f"HEIGHT={height}\n"
+        f"ENTRY={entry}\n"
+        f"EXIT={exit_pos}\n"
+        f"OUTPUT_FILE={out_path}\n"
+        f"PERFECT={perfect}\n"
+        f"SEED={seed}\n",
+        encoding="utf-8",
+    )
+    return (cfg_path, out_path)
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        [],
+        ["a_maze_ing.py"],
+        ["a_maze_ing.py", "config.txt", "extra.txt"],
+    ],
+)
+def test_cli_invalid_argv(
+    argv: list[str], capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Verify missing or extra CLI arguments return 1 with an error message."""
+    code = main(argv)
+    captured = capsys.readouterr()
+    assert code == 1
+    assert "Error:" in captured.err
+
+
+def test_cli_missing_config_file(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Verify non-existent config file returns 1 without traceback."""
+    code = main(["a_maze_ing.py", str(tmp_path / "missing.txt")])
+    captured = capsys.readouterr()
+    assert code == 1
+    assert "Error:" in captured.err
+
+
+@pytest.mark.parametrize(
+    "bad_content",
+    [
+        "WIDTH=10\nHEIGHT=10\n",
+        "WIDTH 10\nHEIGHT=10\nENTRY=0,0\nEXIT=5,5\n"
+        "OUTPUT_FILE=m.txt\nPERFECT=True\n",
+        "WIDTH=abc\nHEIGHT=10\nENTRY=0,0\nEXIT=5,5\n"
+        "OUTPUT_FILE=m.txt\nPERFECT=True\n",
+        "WIDTH=10\nHEIGHT=10\nENTRY=0,0\nEXIT=5,5\n"
+        "OUTPUT_FILE=m.txt\nPERFECT=invalid\n",
+        "WIDTH=10\nHEIGHT=10\nENTRY=2,2\nEXIT=2,2\n"
+        "OUTPUT_FILE=m.txt\nPERFECT=True\n",
+        "WIDTH=10\nHEIGHT=10\nENTRY=0,0\nEXIT=5,5\n"
+        "OUTPUT_FILE=/no_such_dir_xyz/maze.txt\nPERFECT=True\n",
+    ],
+)
+def test_cli_invalid_config_and_export_errors(
+    tmp_path: Path,
+    bad_content: str,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Verify invalid config or unwritable output path returns 1 cleanly."""
+    cfg_path = tmp_path / "bad.txt"
+    cfg_path.write_text(bad_content, encoding="utf-8")
+
+    code = main(["a_maze_ing.py", str(cfg_path)])
+    captured = capsys.readouterr()
+    assert code == 1
+    assert "Error:" in captured.err
+
+
+def test_cli_valid_interactive_flow(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify full startup, menu actions (1,2,3,4,invalid,6), and export."""
+    cfg_path, out_path = _write_config(tmp_path, width=8, height=6)
+    inputs = iter(["2", "3", "4", "invalid", "1", "6", "7"])
+    monkeypatch.setattr("builtins.input", lambda _prompt="": next(inputs))
+
+    code = main(["a_maze_ing.py", str(cfg_path)])
+    assert code == 0
+    assert out_path.exists()
+
+    lines = out_path.read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 6 + 1 + 3
+    assert all(len(row) == 8 for row in lines[:6])
+    assert lines[6] == ""
+    assert lines[7] == "0,0"
+    assert lines[8] == "7,5"
+    assert len(lines[9]) > 0
+    assert set(lines[9]).issubset({"N", "E", "S", "W"})
+
+
+@pytest.mark.parametrize("exc_type", [EOFError, KeyboardInterrupt])
+def test_cli_handles_eof_and_ctrl_c(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    exc_type: type[BaseException],
+) -> None:
+    """Verify EOF (Ctrl+D) and KeyboardInterrupt (Ctrl+C) exit cleanly."""
+    cfg_path, _ = _write_config(tmp_path, width=5, height=5, exit_pos="4,4")
+
+    def _raise_exc(_prompt: str = "") -> str:
+        raise exc_type()
+
+    monkeypatch.setattr("builtins.input", _raise_exc)
+    assert main(["a_maze_ing.py", str(cfg_path)]) == 0
+
+
+def test_cli_extreme_sizes_small_and_large(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Verify 2x2 (no '42' pattern notice) and 50x50 (no recursion error)."""
+    monkeypatch.setattr("builtins.input", lambda _prompt="": "7")
+
+    small_cfg, small_out = _write_config(
+        tmp_path,
+        width=2,
+        height=2,
+        entry="0,0",
+        exit_pos="1,1",
+        output_file=str(tmp_path / "small.txt"),
+    )
+    assert main(["a_maze_ing.py", str(small_cfg)]) == 0
+    captured = capsys.readouterr()
+    assert "42" in captured.out
+    small_lines = small_out.read_text(encoding="utf-8").splitlines()
+    assert len(small_lines) == 2 + 1 + 3
+
+    large_cfg, large_out = _write_config(
+        tmp_path,
+        width=50,
+        height=50,
+        entry="0,0",
+        exit_pos="49,49",
+        output_file=str(tmp_path / "large.txt"),
+    )
+    assert main(["a_maze_ing.py", str(large_cfg)]) == 0
+    large_lines = large_out.read_text(encoding="utf-8").splitlines()
+    assert len(large_lines) == 50 + 1 + 3
+    assert all(len(row) == 50 for row in large_lines[:50])
