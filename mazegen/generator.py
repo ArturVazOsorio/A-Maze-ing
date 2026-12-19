@@ -317,6 +317,182 @@ class MazeGenerator:
 
         return solution_coords
 
+    def _has_open_3x3(self) -> bool:
+        """
+        Checks rather or not the maze has any 3x3 open blocks
+
+        Returns:
+            Bool representing that
+        """
+        # We do "-2" to make sure we dont try to access anything
+        # outside the grid, since we are checking 3x3 blocks
+        for y in range(self.height - 2):
+            for x in range(self.width - 2):
+                open_block = True
+
+                for dy in range(3):
+                    for dx in range(3):
+                        cell = self.grid[y + dy][x + dx]
+
+                        if dx < 2 and (cell & EAST):
+                            open_block = False
+                        if dy < 2 and (cell & SOUTH):
+                            open_block = False
+                if open_block:
+                    return True
+        return False
+
+    def _add_extra_passages(self, loops: int = 2) -> None:
+        """
+        Opens extra walls throughout the maze to create loops
+
+        """
+        candidates = []
+
+        # first we find all elligible internal walls
+        for y in range(self.height):
+            for x in range(self.width):
+                if (x, y) in self.pattern_cells:
+                    continue
+
+                for dx, dy, wall, opposite_wall in [
+                    (1, 0, EAST, WEST),
+                    (0, 1, SOUTH, NORTH),
+                ]:
+                    nx = x + dx
+                    ny = y + dy
+
+                    if nx >= self.width or ny >= self.height:
+                        continue
+
+                    if (nx, ny) in self.pattern_cells:
+                        continue
+
+                    if self.grid[y][x] & wall:
+                        candidates.append(
+                            (x, y, nx, ny, wall, opposite_wall)
+                        )
+
+        self._rng.shuffle(candidates)
+        added_loops = 0
+
+        for x, y, nx, ny, wall, opposite_wall in candidates:
+            if added_loops > loops:
+                break
+
+            self.grid[y][x] &= ~wall
+            self.grid[ny][nx] &= ~opposite_wall
+
+            if self._has_open_3x3():
+                self.grid[y][x] |= wall
+                self.grid[ny][nx] |= opposite_wall
+                continue
+
+            added_loops += 1
+        if added_loops <= loops:
+            raise ValueError(f"Could only create {added_loops} amount "
+                             f"of loops out of the requested {loops} loops")
+
+    def _open_passages(self, x: int, y: int) -> int:
+        """
+        Counts the open passages for each cell
+        """
+        open_passages = 0
+
+        for dx, dy, wall, _, _ in DIRECTIONS:
+            nx = x + dx
+            ny = y + dy
+
+            if not (0 <= nx < self.width):
+                continue
+            if not (0 <= ny < self.height):
+                continue
+
+            if (nx, ny) in self.pattern_cells:
+                continue
+
+            if not (self.grid[y][x] & wall):
+                open_passages += 1
+        return open_passages
+
+    def _get_dead_ends(self) -> list[tuple[int, int]]:
+        """
+        Return cells with one passage and at least one openable wall
+        """
+        dead_ends = []
+        for y in range(self.height):
+            for x in range(self.width):
+                if (x, y) in self.pattern_cells:
+                    continue
+                if self._open_passages(x, y) != 1:
+                    continue
+
+                for dx, dy, wall, opposite_wall, _ in DIRECTIONS:
+                    nx = x + dx
+                    ny = y + dy
+
+                    if not (0 <= nx < self.width):
+                        continue
+                    if not (0 <= ny < self.height):
+                        continue
+                    if (nx, ny) in self.pattern_cells:
+                        continue
+
+                    if self.grid[y][x] & wall:
+                        dead_ends.append((x, y))
+                        break
+        return dead_ends
+
+    def _undo_dead_ends(self, max_dead_ends: int = 2) -> None:
+        dead_ends = self._get_dead_ends()
+
+        if len(dead_ends) <= max_dead_ends:
+            return
+
+        candidates = []
+
+        for x, y in dead_ends:
+            for dx, dy, wall, opposite_wall, _ in DIRECTIONS:
+                nx = x + dx
+                ny = y + dy
+
+                if not (0 <= nx < self.width):
+                    continue
+                if not (0 <= ny < self.height):
+                    continue
+                if (nx, ny) in self.pattern_cells:
+                    continue
+
+                if not (self.grid[y][x] & wall):
+                    continue
+
+                candidates.append(
+                    (x, y, nx, ny, wall, opposite_wall)
+                )
+
+        self._rng.shuffle(candidates)
+
+        for x, y, nx, ny, wall, opposite_wall in candidates:
+            if len(self._get_dead_ends()) <= max_dead_ends:
+                break
+            if self._open_passages(x, y) != 1:
+                continue
+            if not (self.grid[y][x] & wall):
+                continue
+
+            self.grid[y][x] &= ~wall
+            self.grid[ny][nx] &= ~opposite_wall
+
+            if self._has_open_3x3():
+                self.grid[y][x] |= ~wall
+                self.grid[ny][nx] |= ~opposite_wall
+                continue
+
+        remaining = len(self._get_dead_ends())
+        if (remaining > max_dead_ends):
+            raise ValueError(f"Could only reduce dead end to {remaining}"
+                             f"as opposed to expected {max_dead_ends}")
+
     def generate(
         self,
         on_step: Callable[
@@ -386,6 +562,11 @@ class MazeGenerator:
 
                 # Backtrack when no unvisited neighbours remain.
                 stack.pop()
+
+        # Add extra passages for non-perfect mazes.
+        if not self.perfect:
+            self._add_extra_passages()
+            self._undo_dead_ends()
 
         # Calculate and store the shortest path.
         self.solution = self.solve()
