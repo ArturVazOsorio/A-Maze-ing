@@ -27,3 +27,4 @@ __all__ = [
     "show_cursor",
     "try_move",
 ]
+
