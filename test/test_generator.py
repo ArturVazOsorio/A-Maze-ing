@@ -571,3 +571,30 @@ def test_multiple_configurations() -> None:
             f"[PASS] {width}x{height}, seed={seed}, "
             f"path={len(actual_solution)} steps"
         )
+
+
+def test_generated_seed_replicates_maze() -> None:
+    """Verify auto-generated and regenerated seeds replicate exact mazes."""
+    gen = MazeGenerator(10, 8, (0, 0), (9, 7), perfect=True, seed=None)
+    gen.generate()
+    first_seed = gen.seed
+    first_grid = [row[:] for row in gen.grid]
+
+    assert isinstance(first_seed, int)
+    replica_1 = MazeGenerator(
+        10, 8, (0, 0), (9, 7), perfect=True, seed=first_seed
+    )
+    replica_1.generate()
+    assert replica_1.grid == first_grid
+
+    gen.generate()
+    second_seed = gen.seed
+    second_grid = [row[:] for row in gen.grid]
+
+    assert isinstance(second_seed, int)
+    assert second_seed != first_seed
+    replica_2 = MazeGenerator(
+        10, 8, (0, 0), (9, 7), perfect=True, seed=second_seed
+    )
+    replica_2.generate()
+    assert replica_2.grid == second_grid

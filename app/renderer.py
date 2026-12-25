@@ -7,7 +7,7 @@
 #   By: aantela- <aantela-@student.42porto.com>      +#+  +:+       +#+       #
 #                                                  +#+#+#+#+#+   +#+          #
 #   Created: 2026/12/14 13:11:41 by aantela-            #+#    #+#            #
-#   Updated: 2026/12/15 20:35:19 by aantela-           ###   ########.fr      #
+#   Updated: 2026/12/25 11:19:39 by aantela-           ###   ########.fr      #
 #                                                                             #
 # ########################################################################### #
 
@@ -268,6 +268,7 @@ def format_menu(
     show_path: bool,
     wall_color_index: int,
     pattern_color_index: int,
+    seed: int,
     animate: bool = False,
 ) -> str:
     """Return the formatted interactive CLI menu string."""
@@ -279,7 +280,7 @@ def format_menu(
     anim_status = "ON" if animate else "OFF"
     return (
         "\n=== A-Maze-ing Menu ===\n"
-        "1. Re-generate a new maze\n"
+        f"1. Re-generate a new maze (current seed: {seed})\n"
         f"2. Show/Hide shortest path (currently: {path_status})\n"
         f"3. Rotate wall color (currently: {wall_name})\n"
         f"4. Rotate '42' pattern color (currently: {pattern_name})\n"

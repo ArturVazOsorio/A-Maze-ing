@@ -117,10 +117,13 @@ class MazeGenerator:
         self.entry: tuple[int, int] = entry
         self.exit_pos: tuple[int, int] = exit_pos
         self.perfect: bool = perfect
-        self.seed: int | None = seed
-
-        self._rng = random.Random(seed)
-
+        self.seed: int = (
+            seed
+            if seed is not None
+            else random.SystemRandom().randint(0, 2**32 - 1)
+        )
+        self._rng = random.Random(self.seed)
+        self._generated_once: bool = False      
         # Initialize the maze with all walls closed.
         self.grid: list[list[int]] = [
             [ALL_WALLS for _ in range(width)]
@@ -505,7 +508,14 @@ class MazeGenerator:
         Returns:
             The generated maze as a two-dimensional grid of integers.
         """
-
+        if self._generated_once:
+            new_seed = random.SystemRandom().randint(0, 2**32 - 1)
+            while new_seed == self.seed:
+                new_seed = random.SystemRandom().randint(0, 2**32 - 1)
+            self.seed = new_seed
+        self._rng = random.Random(self.seed)
+        self._generated_once = True
+        
         # Reset the maze before generation.
         self._reset()
 

@@ -74,14 +74,14 @@ def test_render_pattern_and_palette_wraparound() -> None:
 def test_format_menu_reflects_state() -> None:
     """Verify format_menu displays current path toggle and palette names."""
     menu_off = format_menu(
-        show_path=False, wall_color_index=0, pattern_color_index=0
+        show_path=False, wall_color_index=0, pattern_color_index=0, seed=42
     )
     assert "OFF" in menu_off
     assert WALL_PALETTE[0][0] in menu_off
     assert PATTERN_PALETTE[0][0] in menu_off
 
     menu_on = format_menu(
-        show_path=True, wall_color_index=1, pattern_color_index=1
+        show_path=True, wall_color_index=1, pattern_color_index=1, seed=42
     )
     assert "ON" in menu_on
     assert WALL_PALETTE[1][0] in menu_on

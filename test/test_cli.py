@@ -98,7 +98,7 @@ def test_cli_valid_interactive_flow(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Verify full startup, menu actions (1,2,3,4,invalid,6), and export."""
+    """Verify full startup, menu actions (1,2,3,4,invalid,7), and export."""
     cfg_path, out_path = _write_config(tmp_path, width=8, height=6)
     inputs = iter(["2", "3", "4", "invalid", "1", "6", "7"])
     monkeypatch.setattr("builtins.input", lambda _prompt="": next(inputs))
