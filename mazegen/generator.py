@@ -382,10 +382,18 @@ class MazeGenerator:
                 if on_step is not None:
                     on_step(self.grid, self.pattern_cells)
 
+                if on_step is not None:
+                    on_step(self.grid, self.pattern_cells)
+
             else:
 
                 # Backtrack when no unvisited neighbours remain.
                 stack.pop()
+
+        # Add extra passages for non-perfect mazes.
+        if not self.perfect:
+            self._add_extra_passages()
+            self._undo_dead_ends()
 
         # Calculate and store the shortest path.
         self.solution = self.solve()

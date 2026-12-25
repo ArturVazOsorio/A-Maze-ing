@@ -100,7 +100,7 @@ def test_cli_valid_interactive_flow(
 ) -> None:
     """Verify full startup, menu actions (1,2,3,4,invalid,6), and export."""
     cfg_path, out_path = _write_config(tmp_path, width=8, height=6)
-    inputs = iter(["2", "3", "4", "invalid", "1", "6"])
+    inputs = iter(["2", "3", "4", "invalid", "1", "6", "7"])
     monkeypatch.setattr("builtins.input", lambda _prompt="": next(inputs))
 
     code = main(["a_maze_ing.py", str(cfg_path)])
@@ -139,7 +139,7 @@ def test_cli_extreme_sizes_small_and_large(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """Verify 2x2 (no '42' pattern notice) and 50x50 (no recursion error)."""
-    monkeypatch.setattr("builtins.input", lambda _prompt="": "6")
+    monkeypatch.setattr("builtins.input", lambda _prompt="": "7")
 
     small_cfg, small_out = _write_config(
         tmp_path,
