@@ -7,7 +7,7 @@
 #   By: aantela- <aantela-@student.42porto.com>      +#+  +:+       +#+       #
 #                                                  +#+#+#+#+#+   +#+          #
 #   Created: 2026/12/14 19:30:42 by aantela-            #+#    #+#            #
-#   Updated: 2026/12/25 11:15:14 by aantela-           ###   ########.fr      #
+#   Updated: 2026/12/25 11:26:12 by aantela-           ###   ########.fr      #
 #                                                                             #
 # ########################################################################### #
 
@@ -123,7 +123,7 @@ def _interactive_loop(
 
         print(
             format_menu(
-                show_path, 
+                show_path,
                 wall_color_idx,
                 pattern_color_idx,
                 generator.seed,

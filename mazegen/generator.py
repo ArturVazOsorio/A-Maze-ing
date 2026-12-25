@@ -123,7 +123,7 @@ class MazeGenerator:
             else random.SystemRandom().randint(0, 2**32 - 1)
         )
         self._rng = random.Random(self.seed)
-        self._generated_once: bool = False      
+        self._generated_once: bool = False
         # Initialize the maze with all walls closed.
         self.grid: list[list[int]] = [
             [ALL_WALLS for _ in range(width)]
@@ -515,7 +515,7 @@ class MazeGenerator:
             self.seed = new_seed
         self._rng = random.Random(self.seed)
         self._generated_once = True
-        
+
         # Reset the maze before generation.
         self._reset()
 
