@@ -446,7 +446,8 @@ class MazeGenerator:
                         break
         return dead_ends
 
-    def _undo_dead_ends(self, max_dead_ends: int = 2) -> None:
+    def _undo_dead_ends(self, max_dead_ends: int = 0) -> None:
+        """Eliminate real dead end"""
         dead_ends = self._get_dead_ends()
 
         if len(dead_ends) <= max_dead_ends:
@@ -487,10 +488,18 @@ class MazeGenerator:
             self.grid[ny][nx] &= ~opposite_wall
 
             if self._has_open_3x3():
-                self.grid[y][x] |= ~wall
-                self.grid[ny][nx] |= ~opposite_wall
+                self.grid[y][x] |= wall
+                self.grid[ny][nx] |= opposite_wall
                 continue
 
+            """ Bit 1 = parede fechada; bit 0 = parede aberta.
+Para abrir só uma parede (zerar 1 bit), usamos &= ~wall: o ~ inverte os bits
+e o & apaga apenas aquele bit.Para fechar de volta (ligar 1 bit),
+usamos |= wall (sem ~).
+Com |= ~wall, o ~ gera um número negativo em complemento de dois
+(ex.: ~2 == -3),
+ligando o bit de sinal e todos os outros bits da célula — corrompendo o
+grid inteiro!"""
         remaining = len(self._get_dead_ends())
         if (remaining > max_dead_ends):
             raise ValueError(f"Could only reduce dead end to {remaining}"
