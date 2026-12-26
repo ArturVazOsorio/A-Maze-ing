@@ -7,7 +7,7 @@
 #   By: aantela- <aantela-@student.42porto.com>      +#+  +:+       +#+       #
 #                                                  +#+#+#+#+#+   +#+          #
 #   Created: 2026/12/14 13:11:41 by aantela-            #+#    #+#            #
-#   Updated: 2026/12/25 11:19:39 by aantela-           ###   ########.fr      #
+#   Updated: 2026/12/26 12:41:29 by aantela-           ###   ########.fr      #
 #                                                                             #
 # ########################################################################### #
 
@@ -39,7 +39,6 @@ PLAYER_MARK = "● "
 
 WALL_PALETTE: tuple[tuple[str, str], ...] = (
     ("Ice White", "\033[38;5;255m"),
-    ("Neon Cyan", "\033[38;5;51m"),
     ("Royal Blue", "\033[38;5;33m"),
     ("Electric Purple", "\033[38;5;135m"),
     ("Sunset Orange", "\033[38;5;208m"),

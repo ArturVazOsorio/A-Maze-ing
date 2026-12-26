@@ -7,7 +7,7 @@
 #   By: aantela- <aantela-@student.42porto.com>      +#+  +:+       +#+       #
 #                                                  +#+#+#+#+#+   +#+          #
 #   Created: 2026/12/07 16:47:53 by aantela-            #+#    #+#            #
-#   Updated: 2026/12/11 16:12:32 by aantela-           ###   ########.fr      #
+#   Updated: 2026/12/25 16:32:13 by aantela-           ###   ########.fr      #
 #                                                                             #
 # ########################################################################### #
 
@@ -20,10 +20,10 @@ REQUIRED_KEYS: frozenset[str] = frozenset({
     "ENTRY",
     "EXIT",
     "OUTPUT_FILE",
-    "PERFECT",
 })
 OPTIONAL_KEYS: frozenset[str] = frozenset({
     "SEED",
+    "PERFECT",
     "ALGORITHM",
 })
 ALLOWED_KEYS: frozenset[str] = REQUIRED_KEYS | OPTIONAL_KEYS
@@ -42,7 +42,7 @@ class MazeConfig:
     entry: tuple[int, int]
     exit_pos: tuple[int, int]
     output_file: str
-    perfect: bool
+    perfect: bool = False
     seed: int | None = None
     algorithm: str = "DFS"
 
@@ -224,7 +224,10 @@ def load_config(file_path: str) -> MazeConfig:
     height = _parse_positive_int(raw["HEIGHT"], "HEIGHT")
     entry = _parse_coord(raw["ENTRY"], "ENTRY")
     exit_pos = _parse_coord(raw["EXIT"], "EXIT")
-    perfect = _parse_bool(raw["PERFECT"], "PERFECT")
+    if "PERFECT" not in raw:
+        perfect = False
+    else:
+        perfect = _parse_bool(raw["PERFECT"], "PERFECT")
     output_file = raw["OUTPUT_FILE"]
 
     seed: int | None = None
