@@ -7,7 +7,7 @@
 #   By: aantela- <aantela-@student.42porto.com>      +#+  +:+       +#+       #
 #                                                  +#+#+#+#+#+   +#+          #
 #   Created: 2026/12/14 13:11:41 by aantela-            #+#    #+#            #
-#   Updated: 2026/12/29 13:37:33 by aantela-           ###   ########.fr      #
+#   Updated: 2026/12/29 14:46:12 by aantela-           ###   ########.fr      #
 #                                                                             #
 # ########################################################################### #
 
@@ -32,7 +32,7 @@ COLOR_PLAYER = "\033[1;30;48;5;51m"  # Símbolo preto em fundo ciano elétrico
 BLOCK = "██"
 PATTERN_BLOCK = "▓▓"
 EMPTY = "  "
-PATH_MARK = "••"
+PATH_MARK = "▓▓"
 ENTRY_MARK = "  "
 EXIT_MARK = "  "
 PLAYER_MARK = "● "
@@ -280,7 +280,7 @@ def animate_solution(
     steps = list(range(stride, total, stride))
     if not steps or steps[-1] != total:
         steps.append(total)
-    step_delay = min(delay, 0.6 / len(steps)) if delay > 0 else 0.0
+    step_delay = min(delay, 1.5 / len(steps)) if delay > 0 else 0.0
 
     clear_screen()
     hide_cursor()

@@ -7,7 +7,7 @@
 #   By: aantela- <aantela-@student.42porto.com>      +#+  +:+       +#+       #
 #                                                  +#+#+#+#+#+   +#+          #
 #   Created: 2026/12/14 19:30:42 by aantela-            #+#    #+#            #
-#   Updated: 2026/12/29 13:48:15 by aantela-           ###   ########.fr      #
+#   Updated: 2026/12/29 14:45:21 by aantela-           ###   ########.fr      #
 #                                                                             #
 # ########################################################################### #
 
@@ -101,7 +101,7 @@ def _interactive_loop(
         solution_coords: Shortest path coordinates for the current maze.
     """
     show_path = False
-    animate = True
+    animate = False
     wall_color_idx = 0
     pattern_color_idx = 0
     status_msg = f"Maze exported to '{config.output_file}'."
