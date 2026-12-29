@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "mazegen"
 version = "1.0.0"
 description = "Reusable maze generation and path-finding package"
-readme = "README.md"
+readme = "mazegen/README.md"
 requires-python = ">=3.10"
 license = "MIT"
 authors = [
