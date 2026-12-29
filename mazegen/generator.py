@@ -361,6 +361,33 @@ class MazeGenerator:
                     return True
         return False
 
+    def _has_open_3x3_around(
+        self, x: int, y: int, nx: int, ny: int
+    ) -> bool:
+        """Check only 3x3 blocks containing the opened edge (x, y)-(nx, ny)."""
+        min_bx = max(0, max(x, nx) - 2)
+        max_bx = min(self.width - 3, min(x, nx))
+        min_by = max(0, max(y, ny) - 2)
+        max_by = min(self.height - 3, min(y, ny))
+
+        for by in range(min_by, max_by + 1):
+            for bx in range(min_bx, max_bx + 1):
+                open_block = True
+                for dy in range(3):
+                    for dx in range(3):
+                        cell = self.grid[by + dy][bx + dx]
+                        if dx < 2 and (cell & EAST):
+                            open_block = False
+                            break
+                        if dy < 2 and (cell & SOUTH):
+                            open_block = False
+                            break
+                    if not open_block:
+                        break
+                if open_block:
+                    return True
+        return False
+
     def _add_extra_passages(
         self,
         loops: int = 2,
@@ -408,7 +435,7 @@ class MazeGenerator:
             self.grid[y][x] &= ~wall
             self.grid[ny][nx] &= ~opposite_wall
 
-            if self._has_open_3x3():
+            if self._has_open_3x3_around(x, y, nx, ny):
                 self.grid[y][x] |= wall
                 self.grid[ny][nx] |= opposite_wall
                 continue
@@ -505,11 +532,12 @@ class MazeGenerator:
                 )
 
         self._rng.shuffle(candidates)
+        remaining_dead_ends: set[tuple[int, int]] = set(dead_ends)
 
         for x, y, nx, ny, wall, opposite_wall in candidates:
-            if len(self._get_dead_ends()) <= max_dead_ends:
+            if len(remaining_dead_ends) <= max_dead_ends:
                 break
-            if self._open_passages(x, y) != 1:
+            if (x, y) not in remaining_dead_ends:
                 continue
             if not (self.grid[y][x] & wall):
                 continue
@@ -517,10 +545,13 @@ class MazeGenerator:
             self.grid[y][x] &= ~wall
             self.grid[ny][nx] &= ~opposite_wall
 
-            if self._has_open_3x3():
+            if self._has_open_3x3_around(x, y, nx, ny):
                 self.grid[y][x] |= wall
                 self.grid[ny][nx] |= opposite_wall
                 continue
+
+            remaining_dead_ends.discard((x, y))
+            remaining_dead_ends.discard((nx, ny))
 
             if on_step is not None:
                 on_step(self.grid, self.pattern_cells)

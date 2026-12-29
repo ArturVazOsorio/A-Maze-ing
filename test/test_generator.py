@@ -823,3 +823,24 @@ def test_imperfect_on_step_includes_braiding(algorithm: str) -> None:
     vertices = width * height - len(gen.pattern_cells)
     assert calls > vertices - 1
     assert calls == open_edges
+
+
+@pytest.mark.parametrize("algorithm", ALGORITHMS)
+def test_large_imperfect_maze_fast_and_valid(algorithm: str) -> None:
+    """Verify 50x50 imperfect mazes stay valid and connected."""
+    width, height = 50, 50
+    gen = MazeGenerator(
+        width,
+        height,
+        (0, 0),
+        (width - 1, height - 1),
+        perfect=False,
+        seed=42,
+        algorithm=algorithm,
+    )
+    gen.generate()
+
+    vertices = width * height - len(gen.pattern_cells)
+    assert not _has_open_3x3(gen.grid)
+    assert len(_reachable_cells(gen.grid, (0, 0))) == vertices
+    assert len(gen.solve()) == len(reference_bfs(gen))
