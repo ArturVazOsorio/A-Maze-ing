@@ -396,7 +396,7 @@ class MazeGenerator:
         added_loops = 0
 
         for x, y, nx, ny, wall, opposite_wall in candidates:
-            if added_loops > loops:
+            if added_loops >= loops:
                 break
 
             self.grid[y][x] &= ~wall
@@ -408,7 +408,7 @@ class MazeGenerator:
                 continue
 
             added_loops += 1
-        if added_loops <= loops:
+        if added_loops < loops:
             raise ValueError(f"Could only create {added_loops} amount "
                              f"of loops out of the requested {loops} loops")
 

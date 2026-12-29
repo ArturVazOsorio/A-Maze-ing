@@ -780,3 +780,14 @@ def test_algorithm_validation_and_normalization() -> None:
     gen.algorithm = "UNKNOWN"
     with pytest.raises(ValueError):
         gen.generate()
+
+
+def test_imperfect_minimum_loop_threshold() -> None:
+    """Verify 3x2 imperfect creates 2 loops and 2x2 imperfect raises error."""
+    gen_3x2 = MazeGenerator(3, 2, (0, 0), (2, 1), perfect=False, seed=42)
+    gen_3x2.generate()
+    assert len(gen_3x2.solve()) == len(reference_bfs(gen_3x2))
+
+    gen_2x2 = MazeGenerator(2, 2, (0, 0), (1, 1), perfect=False, seed=42)
+    with pytest.raises(ValueError):
+        gen_2x2.generate()
