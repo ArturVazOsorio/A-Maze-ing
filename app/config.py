@@ -12,6 +12,7 @@
 # ########################################################################### #
 
 from dataclasses import dataclass
+from pathlib import Path
 from mazegen import ALGORITHMS
 
 REQUIRED_KEYS: frozenset[str] = frozenset({
@@ -20,10 +21,10 @@ REQUIRED_KEYS: frozenset[str] = frozenset({
     "ENTRY",
     "EXIT",
     "OUTPUT_FILE",
+    "PERFECT",
 })
 OPTIONAL_KEYS: frozenset[str] = frozenset({
     "SEED",
-    "PERFECT",
     "ALGORITHM",
 })
 ALLOWED_KEYS: frozenset[str] = REQUIRED_KEYS | OPTIONAL_KEYS
@@ -45,7 +46,7 @@ class MazeConfig:
     entry: tuple[int, int]
     exit_pos: tuple[int, int]
     output_file: str
-    perfect: bool = False
+    perfect: bool
     seed: int | None = None
     algorithm: str = "DFS"
 
@@ -128,12 +129,12 @@ def _parse_int(raw: str, key: str) -> int:
     Raise:
         ConfigError: If the string in not a valid integer.
     """
-    try:
-        return int(raw)
-    except ValueError as exc:
+    digits = raw[1:] if raw.startswith("-") else raw
+    if not digits or not digits.isascii() or not digits.isdigit():
         raise ConfigError(
             f"Invalid integer for '{key}':'{raw}'."
-            ) from exc
+        )
+    return int(raw)
 
 
 def _parse_positive_int(raw: str, key: str) -> int:
@@ -151,7 +152,7 @@ def _parse_positive_int(raw: str, key: str) -> int:
 """
     value = _parse_int(raw, key)
     if value <= 0:
-        raise ConfigError(f"'{key}' must be greater tha 0, got {value}.")
+        raise ConfigError(f"'{key}' must be greater than 0, got {value}.")
     return value
 
 
@@ -235,11 +236,12 @@ def load_config(file_path: str) -> MazeConfig:
         )
     entry = _parse_coord(raw["ENTRY"], "ENTRY")
     exit_pos = _parse_coord(raw["EXIT"], "EXIT")
-    if "PERFECT" not in raw:
-        perfect = False
-    else:
-        perfect = _parse_bool(raw["PERFECT"], "PERFECT")
+    perfect = _parse_bool(raw["PERFECT"], "PERFECT")
     output_file = raw["OUTPUT_FILE"]
+    if Path(output_file).resolve() == Path(file_path).resolve():
+        raise ConfigError(
+            "'OUTPUT_FILE' cannot be the same file as the config file."
+        )
 
     seed: int | None = None
     if "SEED" in raw:

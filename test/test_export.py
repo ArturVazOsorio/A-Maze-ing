@@ -80,6 +80,7 @@ def test_export_invalid_paths(tmp_path: Path) -> None:
         ([[15, 15], [15, 15]], (0, 0), (1, 1), "NESWX"),
         ([[15, 15], [15, 15]], (5, 0), (1, 1), "ES"),
         ([[15, 15], [15, 15]], (0, 0), (0, -1), "ES"),
+        ([[True, False], [0, 0]], (0, 0), (1, 1), "ES"),
     ],
 )
 def test_export_invalid_inputs(

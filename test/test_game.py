@@ -63,3 +63,12 @@ def test_try_move_follows_bfs_solution_to_exit(algorithm: str) -> None:
         pos = next_pos
 
     assert pos == gen.exit_pos
+
+
+def test_try_move_empty_grid_and_out_of_bounds_pos() -> None:
+    """Verify try_move returns unchanged pos on empty grid or invalid pos."""
+    assert try_move([], (0, 0), "d") == (0, 0)
+    assert try_move([[]], (0, 0), "d") == (0, 0)
+    grid: list[list[int]] = [[0, 0], [0, 0]]
+    assert try_move(grid, (5, 5), "w") == (5, 5)
+    assert try_move(grid, (-1, 0), "d") == (-1, 0)

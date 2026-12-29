@@ -255,3 +255,47 @@ def test_cli_narrow_terminal_notice(
     assert code == 0
     assert out_path.exists()
     assert "exceeds terminal width" in captured.out
+
+
+@pytest.mark.parametrize(
+    ("entry", "exit_pos"),
+    [
+        ("1,1", "8,6"),
+        ("0,0", "1,1"),
+    ],
+)
+def test_cli_entry_or_exit_in_42_pattern_returns_error(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    entry: str,
+    exit_pos: str,
+) -> None:
+    """Verify entry or exit overlapping the '42' pattern exits cleanly."""
+    cfg_path, _ = _write_config(
+        tmp_path, width=9, height=7, entry=entry, exit_pos=exit_pos
+    )
+    code = main(["a_maze_ing.py", str(cfg_path)])
+    captured = capsys.readouterr()
+
+    assert code == 1
+    assert "Error:" in captured.err
+
+
+def test_cli_output_same_as_config_returns_error(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Verify OUTPUT_FILE pointing to config file fails without overwrite."""
+    cfg_path = tmp_path / "config.txt"
+    original = (
+        "WIDTH=10\nHEIGHT=10\nENTRY=0,0\nEXIT=9,9\n"
+        f"OUTPUT_FILE={cfg_path}\nPERFECT=True\n"
+    )
+    cfg_path.write_text(original, encoding="utf-8")
+
+    code = main(["a_maze_ing.py", str(cfg_path)])
+    captured = capsys.readouterr()
+
+    assert code == 1
+    assert "Error:" in captured.err
+    assert cfg_path.read_text(encoding="utf-8") == original
