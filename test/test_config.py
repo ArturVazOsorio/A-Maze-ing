@@ -97,6 +97,14 @@ def test_file_errors(tmp_path: Path) -> None:
             "WIDTH=10\nHEIGHT=10\nENTRY=0,0\nEXIT=5,5\n"
             "OUTPUT_FILE=m.txt\nPERFECT=True\nALGORITHM=INVALID\n"
         ),
+        (
+            "WIDTH=101\nHEIGHT=10\nENTRY=0,0\nEXIT=5,5\n"
+            "OUTPUT_FILE=m.txt\nPERFECT=True\n"
+        ),
+        (
+            "WIDTH=10\nHEIGHT=101\nENTRY=0,0\nEXIT=5,5\n"
+            "OUTPUT_FILE=m.txt\nPERFECT=True\n"
+        ),
     ],
 )
 def test_invalid_configs(tmp_path: Path, content: str) -> None:
@@ -130,3 +138,17 @@ def test_valid_algorithm_config(
 
     cfg = load_config(str(cfg_file))
     assert cfg.algorithm == expected
+
+
+def test_max_dimensions_accepted(tmp_path: Path) -> None:
+    """Verify WIDTH=100 and HEIGHT=100 are accepted."""
+    cfg_file = tmp_path / "max_config.txt"
+    cfg_file.write_text(
+        "WIDTH=100\nHEIGHT=100\nENTRY=0,0\nEXIT=99,99\n"
+        "OUTPUT_FILE=m.txt\nPERFECT=True\n",
+        encoding="utf-8",
+    )
+
+    cfg = load_config(str(cfg_file))
+    assert cfg.width == 100
+    assert cfg.height == 100

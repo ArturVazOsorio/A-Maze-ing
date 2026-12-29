@@ -28,6 +28,9 @@ OPTIONAL_KEYS: frozenset[str] = frozenset({
 })
 ALLOWED_KEYS: frozenset[str] = REQUIRED_KEYS | OPTIONAL_KEYS
 
+MAX_WIDTH: int = 100
+MAX_HEIGHT: int = 100
+
 
 class ConfigError(Exception):
     """ Exception raised for error while reading or validating config.txt"""
@@ -222,6 +225,14 @@ def load_config(file_path: str) -> MazeConfig:
 
     width = _parse_positive_int(raw["WIDTH"], "WIDTH")
     height = _parse_positive_int(raw["HEIGHT"], "HEIGHT")
+    if width > MAX_WIDTH:
+        raise ConfigError(
+            f"'WIDTH' cannot exceed {MAX_WIDTH}, got {width}."
+        )
+    if height > MAX_HEIGHT:
+        raise ConfigError(
+            f"'HEIGHT' cannot exceed {MAX_HEIGHT}, got {height}."
+        )
     entry = _parse_coord(raw["ENTRY"], "ENTRY")
     exit_pos = _parse_coord(raw["EXIT"], "EXIT")
     if "PERFECT" not in raw:

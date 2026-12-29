@@ -20,6 +20,7 @@ from app import (
     MazeConfig,
     clear_screen,
     export_maze,
+    fits_terminal,
     format_menu,
     load_config,
     play_maze,
@@ -52,8 +53,14 @@ def _generate_and_export(
         ExportError: If writing the output file fails.
         ValueError: If maze generation or pathfinding fails.
     """
-    if animate:
-        delay = max(0.002, min(0.03, 2.0 / (config.width * config.height)))
+    can_animate = animate and fits_terminal(
+        config.width, config.height, check_height=True
+    )[0]
+    if can_animate:
+        total_cells = config.width * config.height
+        step_stride = max(1, total_cells // 80)
+        frames = max(1, total_cells // step_stride)
+        delay = max(0.002, min(0.015, 0.8 / frames))
         clear_screen()
         hide_cursor()
         try:
@@ -63,6 +70,7 @@ def _generate_and_export(
                 wall_color_index=wall_color_idx,
                 pattern_color_index=pattern_color_idx,
                 delay=delay,
+                step_stride=step_stride,
             )
             generator.generate(on_step=callback)
         finally:
@@ -100,18 +108,29 @@ def _interactive_loop(
 
     while True:
         clear_screen()
-        print(
-            render_maze(
-                grid=generator.grid,
-                entry=generator.entry,
-                exit_pos=generator.exit_pos,
-                solution_coords=solution_coords,
-                pattern_cells=generator.pattern_cells,
-                show_path=show_path,
-                wall_color_index=wall_color_idx,
-                pattern_color_index=pattern_color_idx,
-            )
+        fits, (req_cols, _), (term_cols, _) = fits_terminal(
+            config.width, config.height, check_height=False
         )
+        if fits:
+            print(
+                render_maze(
+                    grid=generator.grid,
+                    entry=generator.entry,
+                    exit_pos=generator.exit_pos,
+                    solution_coords=solution_coords,
+                    pattern_cells=generator.pattern_cells,
+                    show_path=show_path,
+                    wall_color_index=wall_color_idx,
+                    pattern_color_index=pattern_color_idx,
+                )
+            )
+        else:
+            print(
+                f"Notice: Maze ({config.width}x{config.height}, needs "
+                f"{req_cols} cols) exceeds terminal width "
+                f"({term_cols} cols).\n"
+                "Maximize the terminal or zoom out to view it."
+            )
         if not generator.has_42_pattern:
             print(
                 f"\nNotice: Maze size ({config.width}x{config.height}) "
@@ -151,7 +170,14 @@ def _interactive_loop(
             )
         elif choice == "2":
             show_path = not show_path
-            if show_path and animate:
+            can_anim_sol = (
+                show_path
+                and animate
+                and fits_terminal(
+                    config.width, config.height, check_height=True
+                )[0]
+            )
+            if can_anim_sol:
                 animate_solution(
                     grid=generator.grid,
                     entry=generator.entry,
@@ -166,15 +192,21 @@ def _interactive_loop(
         elif choice == "4":
             pattern_color_idx += 1
         elif choice == "5":
-            play_maze(
-                grid=generator.grid,
-                entry=generator.entry,
-                exit_pos=generator.exit_pos,
-                solution_coords=solution_coords,
-                pattern_cells=generator.pattern_cells,
-                wall_color_index=wall_color_idx,
-                pattern_color_index=pattern_color_idx,
-            )
+            if fits:
+                play_maze(
+                    grid=generator.grid,
+                    entry=generator.entry,
+                    exit_pos=generator.exit_pos,
+                    solution_coords=solution_coords,
+                    pattern_cells=generator.pattern_cells,
+                    wall_color_index=wall_color_idx,
+                    pattern_color_index=pattern_color_idx,
+                )
+            else:
+                status_msg = (
+                    f"Terminal too narrow for Play Mode (needs {req_cols} "
+                    f"cols, current: {term_cols}). Maximize or zoom out."
+                )
         elif choice == "6":
             animate = not animate
             status_msg = (

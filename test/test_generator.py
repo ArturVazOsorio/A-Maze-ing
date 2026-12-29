@@ -791,3 +791,35 @@ def test_imperfect_minimum_loop_threshold() -> None:
     gen_2x2 = MazeGenerator(2, 2, (0, 0), (1, 1), perfect=False, seed=42)
     with pytest.raises(ValueError):
         gen_2x2.generate()
+
+
+@pytest.mark.parametrize("algorithm", ALGORITHMS)
+def test_imperfect_on_step_includes_braiding(algorithm: str) -> None:
+    """Verify on_step runs for carved walls, loops, and dead-end removal."""
+    calls = 0
+
+    def _on_step(
+        _grid: list[list[int]], _pattern: set[tuple[int, int]]
+    ) -> None:
+        nonlocal calls
+        calls += 1
+
+    width, height = 12, 9
+    gen = MazeGenerator(
+        width, height, (0, 0), (11, 8), perfect=False, seed=42,
+        algorithm=algorithm,
+    )
+    gen.generate(on_step=_on_step)
+
+    open_edges = 0
+    for y in range(height):
+        for x in range(width):
+            cell = gen.grid[y][x]
+            if x + 1 < width and not (cell & EAST):
+                open_edges += 1
+            if y + 1 < height and not (cell & SOUTH):
+                open_edges += 1
+
+    vertices = width * height - len(gen.pattern_cells)
+    assert calls > vertices - 1
+    assert calls == open_edges

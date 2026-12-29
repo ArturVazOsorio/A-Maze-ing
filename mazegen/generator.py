@@ -361,7 +361,13 @@ class MazeGenerator:
                     return True
         return False
 
-    def _add_extra_passages(self, loops: int = 2) -> None:
+    def _add_extra_passages(
+        self,
+        loops: int = 2,
+        on_step: Callable[
+            [list[list[int]], set[tuple[int, int]]], None
+        ] | None = None,
+    ) -> None:
         """
         Opens extra walls throughout the maze to create loops
 
@@ -408,6 +414,8 @@ class MazeGenerator:
                 continue
 
             added_loops += 1
+            if on_step is not None:
+                on_step(self.grid, self.pattern_cells)
         if added_loops < loops:
             raise ValueError(f"Could only create {added_loops} amount "
                              f"of loops out of the requested {loops} loops")
@@ -462,7 +470,13 @@ class MazeGenerator:
                         break
         return dead_ends
 
-    def _undo_dead_ends(self, max_dead_ends: int = 0) -> None:
+    def _undo_dead_ends(
+        self,
+        max_dead_ends: int = 0,
+        on_step: Callable[
+            [list[list[int]], set[tuple[int, int]]], None
+        ] | None = None,
+    ) -> None:
         """Eliminate real dead end"""
         dead_ends = self._get_dead_ends()
 
@@ -507,6 +521,9 @@ class MazeGenerator:
                 self.grid[y][x] |= wall
                 self.grid[ny][nx] |= opposite_wall
                 continue
+
+            if on_step is not None:
+                on_step(self.grid, self.pattern_cells)
 
             """ Bit 1 = parede fechada; bit 0 = parede aberta.
 Para abrir só uma parede (zerar 1 bit), usamos &= ~wall: o ~ inverte os bits
@@ -698,8 +715,8 @@ grid inteiro!"""
 
         # --- 3. FINNALY (COMMON FOR ALL) ---
         if not self.perfect:
-            self._add_extra_passages()
-            self._undo_dead_ends()
+            self._add_extra_passages(on_step=on_step)
+            self._undo_dead_ends(on_step=on_step)
 
         self.solution = self.solve()
 

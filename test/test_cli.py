@@ -77,6 +77,8 @@ def test_cli_missing_config_file(
         "OUTPUT_FILE=m.txt\nPERFECT=True\n",
         "WIDTH=10\nHEIGHT=10\nENTRY=0,0\nEXIT=5,5\n"
         "OUTPUT_FILE=/no_such_dir_xyz/maze.txt\nPERFECT=True\n",
+        "WIDTH=101\nHEIGHT=10\nENTRY=0,0\nEXIT=5,5\n"
+        "OUTPUT_FILE=m.txt\nPERFECT=True\n",
     ],
 )
 def test_cli_invalid_config_and_export_errors(
@@ -228,3 +230,28 @@ def test_cli_switches_algorithms_in_menu(
     assert "Algorithm switched to PRIM" in captured.out
     assert "Algorithm switched to KRUSKAL" in captured.out
     assert "Algorithm switched to DFS" in captured.out
+
+
+def test_cli_narrow_terminal_notice(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Verify oversized maze still exports and prints resize notice."""
+    import os
+
+    monkeypatch.setattr(
+        "app.renderer.shutil.get_terminal_size",
+        lambda fallback=(80, 24): os.terminal_size((80, 24)),
+    )
+    monkeypatch.setattr("builtins.input", lambda _prompt="": "8")
+
+    cfg_path, out_path = _write_config(
+        tmp_path, width=30, height=10, entry="0,0", exit_pos="29,9"
+    )
+    code = main(["a_maze_ing.py", str(cfg_path)])
+    captured = capsys.readouterr()
+
+    assert code == 0
+    assert out_path.exists()
+    assert "exceeds terminal width" in captured.out

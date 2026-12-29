@@ -13,6 +13,7 @@
 
 from mazegen import EAST, NORTH, SOUTH, WEST
 from collections.abc import Callable
+import shutil
 import time
 
 RESET = "\033[0m"
@@ -75,6 +76,29 @@ def hide_cursor() -> None:
 def show_cursor() -> None:
     """Restore the terminal cursor visibility."""
     print(SHOW_CURSOR, end="", flush=True)
+
+
+def maze_terminal_size(width: int, height: int) -> tuple[int, int]:
+    """Return (columns, lines) needed to render a width x height maze."""
+    return (4 * width + 2, 2 * height + 1)
+
+
+def fits_terminal(
+    width: int,
+    height: int,
+    check_height: bool = False,
+) -> tuple[bool, tuple[int, int], tuple[int, int]]:
+    """Check whether a rendered maze fits in the current terminal.
+
+    Returns:
+        Tuple of (fits, (needed_cols, needed_rows), (term_cols, term_rows)).
+    """
+    needed_cols, needed_rows = maze_terminal_size(width, height)
+    term = shutil.get_terminal_size(fallback=(80, 24))
+    fits = needed_cols <= term.columns and (
+        not check_height or needed_rows <= term.lines
+    )
+    return (fits, (needed_cols, needed_rows), (term.columns, term.lines))
 
 
 def _build_canvas(
@@ -207,13 +231,20 @@ def make_animation_callback(
     wall_color_index: int = 0,
     pattern_color_index: int = 0,
     delay: float = 0.02,
+    step_stride: int = 1,
 ) -> Callable[[list[list[int]], set[tuple[int, int]]], None]:
     """Create a flicker-free frame callback for live maze generation."""
+    stride = max(1, step_stride)
+    step_count = 0
 
     def _on_step(
         current_grid: list[list[int]],
         current_pattern: set[tuple[int, int]],
     ) -> None:
+        nonlocal step_count
+        step_count += 1
+        if step_count % stride != 0:
+            return
         frame = render_maze(
             grid=current_grid,
             entry=entry,
@@ -224,7 +255,8 @@ def make_animation_callback(
             pattern_color_index=pattern_color_index,
         )
         print(f"{CURSOR_HOME}{frame}", end="", flush=True)
-        time.sleep(delay)
+        if delay > 0:
+            time.sleep(delay)
 
     return _on_step
 
@@ -240,13 +272,20 @@ def animate_solution(
     delay: float = 0.02,
 ) -> None:
     """Animate the BFS shortest path growing step by step without flicker."""
-    if not solution_coords:
+    total = len(solution_coords)
+    if total == 0:
         return
+
+    stride = max(1, total // 60)
+    steps = list(range(stride, total, stride))
+    if not steps or steps[-1] != total:
+        steps.append(total)
+    step_delay = min(delay, 0.6 / len(steps)) if delay > 0 else 0.0
 
     clear_screen()
     hide_cursor()
     try:
-        for step in range(1, len(solution_coords) + 1):
+        for step in steps:
             frame = render_maze(
                 grid=grid,
                 entry=entry,
@@ -258,7 +297,8 @@ def animate_solution(
                 pattern_color_index=pattern_color_index,
             )
             print(f"{CURSOR_HOME}{frame}", end="", flush=True)
-            time.sleep(delay)
+            if step_delay > 0:
+                time.sleep(step_delay)
     finally:
         show_cursor()
 

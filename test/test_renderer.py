@@ -1,5 +1,9 @@
 """Unit tests for app.renderer terminal visualization and menu."""
 
+import os
+
+import pytest
+
 from app.renderer import (
     ENTRY_MARK,
     EXIT_MARK,
@@ -7,7 +11,10 @@ from app.renderer import (
     PATTERN_PALETTE,
     PLAYER_MARK,
     WALL_PALETTE,
+    fits_terminal,
     format_menu,
+    make_animation_callback,
+    maze_terminal_size,
     render_maze,
 )
 from mazegen import MazeGenerator
@@ -101,3 +108,41 @@ def test_format_menu_reflects_state() -> None:
         algorithm="KRUSKAL",
     )
     assert "KRUSKAL" in menu_kruskal
+
+
+def test_maze_terminal_size_and_fits_terminal(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify terminal dimension calculation and fits_terminal checks."""
+    assert maze_terminal_size(20, 15) == (82, 31)
+
+    monkeypatch.setattr(
+        "app.renderer.shutil.get_terminal_size",
+        lambda fallback=(80, 24): os.terminal_size((100, 30)),
+    )
+
+    fits_w, req, term = fits_terminal(20, 15, check_height=False)
+    assert fits_w is True
+    assert req == (82, 31)
+    assert term == (100, 30)
+
+    assert fits_terminal(20, 15, check_height=True)[0] is False
+    assert fits_terminal(30, 10, check_height=False)[0] is False
+
+
+def test_animation_callback_respects_step_stride(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Verify make_animation_callback renders only every Nth step."""
+    callback = make_animation_callback(
+        entry=(0, 0),
+        exit_pos=(1, 1),
+        delay=0.0,
+        step_stride=3,
+    )
+    grid: list[list[int]] = [[15, 15], [15, 15]]
+    for _ in range(9):
+        callback(grid, set())
+
+    captured = capsys.readouterr()
+    assert captured.out.count("\033[H") == 3
