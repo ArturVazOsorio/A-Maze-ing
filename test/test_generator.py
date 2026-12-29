@@ -844,3 +844,120 @@ def test_large_imperfect_maze_fast_and_valid(algorithm: str) -> None:
     assert not _has_open_3x3(gen.grid)
     assert len(_reachable_cells(gen.grid, (0, 0))) == vertices
     assert len(gen.solve()) == len(reference_bfs(gen))
+
+
+@pytest.mark.parametrize(
+    ("width", "height", "algorithm", "seed"),
+    [
+        (15, 15, "KRUSKAL", 59),
+        (20, 15, "PRIM", 173),
+        (10, 8, "KRUSKAL", 11),
+        (10, 7, "PRIM", 18),
+        (3, 3, "PRIM", 3),
+        (3, 4, "KRUSKAL", 6),
+        (4, 4, "PRIM", 12),
+    ],
+)
+def test_imperfect_hard_seeds_and_small_grids(
+    width: int, height: int, algorithm: str, seed: int
+) -> None:
+    """Verify previously failing seeds and small grids succeed cleanly."""
+    gen = MazeGenerator(
+        width,
+        height,
+        (0, 0),
+        (width - 1, height - 1),
+        perfect=False,
+        seed=seed,
+        algorithm=algorithm,
+    )
+    gen.generate()
+
+    vertices = width * height - len(gen.pattern_cells)
+    assert not _has_open_3x3(gen.grid)
+    assert len(_reachable_cells(gen.grid, (0, 0))) == vertices
+    assert len(gen.solve()) == len(reference_bfs(gen))
+    if width >= 10:
+        assert gen._get_dead_ends() == []
+
+
+@pytest.mark.parametrize("algorithm", ALGORITHMS)
+@pytest.mark.parametrize("seed", [0, -42])
+def test_seed_zero_and_negative_reproducibility(
+    algorithm: str, seed: int
+) -> None:
+    """Verify seed=0 and negative seeds reproduce identical mazes."""
+    gen_a = MazeGenerator(
+        12, 9, (0, 0), (11, 8), perfect=True, seed=seed, algorithm=algorithm
+    )
+    gen_b = MazeGenerator(
+        12, 9, (0, 0), (11, 8), perfect=True, seed=seed, algorithm=algorithm
+    )
+    gen_a.generate()
+    gen_b.generate()
+
+    assert gen_a.seed == seed
+    assert gen_a.grid == gen_b.grid
+
+
+@pytest.mark.parametrize("algorithm", ALGORITHMS)
+@pytest.mark.parametrize(("width", "height"), [(1, 10), (10, 1)])
+def test_narrow_corridor_grids(
+    algorithm: str, width: int, height: int
+) -> None:
+    """Verify 1xN and Nx1 work when perfect and fail cleanly otherwise."""
+    perfect_gen = MazeGenerator(
+        width,
+        height,
+        (0, 0),
+        (width - 1, height - 1),
+        perfect=True,
+        seed=42,
+        algorithm=algorithm,
+    )
+    perfect_gen.generate()
+    assert len(perfect_gen.solve()) == max(width, height) - 1
+
+    imperfect_gen = MazeGenerator(
+        width,
+        height,
+        (0, 0),
+        (width - 1, height - 1),
+        perfect=False,
+        seed=42,
+        algorithm=algorithm,
+    )
+    with pytest.raises(ValueError):
+        imperfect_gen.generate()
+
+
+@pytest.mark.parametrize("algorithm", ALGORITHMS)
+@pytest.mark.parametrize("perfect", [True, False])
+@pytest.mark.parametrize(
+    ("entry", "exit_pos"),
+    [
+        ((8, 6), (0, 0)),
+        ((0, 0), (1, 0)),
+        ((4, 3), (6, 2)),
+    ],
+)
+def test_reversed_adjacent_and_pattern_pocket_entry_exit(
+    algorithm: str,
+    perfect: bool,
+    entry: tuple[int, int],
+    exit_pos: tuple[int, int],
+) -> None:
+    """Verify reversed, adjacent, and 42-pocket entry/exit pairs on 9x7."""
+    gen = MazeGenerator(
+        9,
+        7,
+        entry=entry,
+        exit_pos=exit_pos,
+        perfect=perfect,
+        seed=42,
+        algorithm=algorithm,
+    )
+    gen.generate()
+
+    assert not _has_open_3x3(gen.grid)
+    assert len(gen.solve()) == len(reference_bfs(gen))

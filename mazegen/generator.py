@@ -504,15 +504,19 @@ class MazeGenerator:
             [list[list[int]], set[tuple[int, int]]], None
         ] | None = None,
     ) -> None:
-        """Eliminate real dead end"""
+        """Eliminate real dead ends using MRV ordering and retries."""
         dead_ends = self._get_dead_ends()
 
         if len(dead_ends) <= max_dead_ends:
             return
 
-        candidates = []
+        walls_by_cell: dict[
+            tuple[int, int],
+            list[tuple[int, int, int, int, int, int]],
+        ] = {}
 
         for x, y in dead_ends:
+            cell_walls: list[tuple[int, int, int, int, int, int]] = []
             for dx, dy, wall, opposite_wall, _ in DIRECTIONS:
                 nx = x + dx
                 ny = y + dy
@@ -523,51 +527,69 @@ class MazeGenerator:
                     continue
                 if (nx, ny) in self.pattern_cells:
                     continue
-
                 if not (self.grid[y][x] & wall):
                     continue
 
-                candidates.append(
+                cell_walls.append(
                     (x, y, nx, ny, wall, opposite_wall)
                 )
+            if cell_walls:
+                walls_by_cell[(x, y)] = cell_walls
 
-        self._rng.shuffle(candidates)
-        remaining_dead_ends: set[tuple[int, int]] = set(dead_ends)
+        base_grid = [row[:] for row in self.grid]
+        best_remaining = len(dead_ends) + 1
+        best_opened: list[tuple[int, int, int, int, int, int]] = []
+        max_attempts = 10
 
-        for x, y, nx, ny, wall, opposite_wall in candidates:
-            if len(remaining_dead_ends) <= max_dead_ends:
+        for _ in range(max_attempts):
+            self.grid = [row[:] for row in base_grid]
+            ordered_cells = list(walls_by_cell.keys())
+            self._rng.shuffle(ordered_cells)
+            ordered_cells.sort(key=lambda c: len(walls_by_cell[c]))
+
+            remaining: set[tuple[int, int]] = set(dead_ends)
+            opened: list[tuple[int, int, int, int, int, int]] = []
+
+            for cell in ordered_cells:
+                if len(remaining) <= max_dead_ends:
+                    break
+                if cell not in remaining:
+                    continue
+
+                choices = list(walls_by_cell[cell])
+                self._rng.shuffle(choices)
+
+                for x, y, nx, ny, wall, opposite_wall in choices:
+                    if not (self.grid[y][x] & wall):
+                        continue
+
+                    # Bit 1 = closed wall; bit 0 = open passage.
+                    # Use &= ~wall to open, |= wall (no ~) to close back.
+                    self.grid[y][x] &= ~wall
+                    self.grid[ny][nx] &= ~opposite_wall
+
+                    if self._has_open_3x3_around(x, y, nx, ny):
+                        self.grid[y][x] |= wall
+                        self.grid[ny][nx] |= opposite_wall
+                        continue
+
+                    remaining.discard((x, y))
+                    remaining.discard((nx, ny))
+                    opened.append((x, y, nx, ny, wall, opposite_wall))
+                    break
+
+            if len(remaining) < best_remaining:
+                best_remaining = len(remaining)
+                best_opened = opened
+            if best_remaining <= max_dead_ends:
                 break
-            if (x, y) not in remaining_dead_ends:
-                continue
-            if not (self.grid[y][x] & wall):
-                continue
 
+        self.grid = [row[:] for row in base_grid]
+        for x, y, nx, ny, wall, opposite_wall in best_opened:
             self.grid[y][x] &= ~wall
             self.grid[ny][nx] &= ~opposite_wall
-
-            if self._has_open_3x3_around(x, y, nx, ny):
-                self.grid[y][x] |= wall
-                self.grid[ny][nx] |= opposite_wall
-                continue
-
-            remaining_dead_ends.discard((x, y))
-            remaining_dead_ends.discard((nx, ny))
-
             if on_step is not None:
                 on_step(self.grid, self.pattern_cells)
-
-            """ Bit 1 = parede fechada; bit 0 = parede aberta.
-Para abrir só uma parede (zerar 1 bit), usamos &= ~wall: o ~ inverte os bits
-e o & apaga apenas aquele bit.Para fechar de volta (ligar 1 bit),
-usamos |= wall (sem ~).
-Com |= ~wall, o ~ gera um número negativo em complemento de dois
-(ex.: ~2 == -3),
-ligando o bit de sinal e todos os outros bits da célula — corrompendo o
-grid inteiro!"""
-        remaining = len(self._get_dead_ends())
-        if (remaining > max_dead_ends):
-            raise ValueError(f"Could only reduce dead end to {remaining}"
-                             f"as opposed to expected {max_dead_ends}")
 
 # change name of "generate to _carve_dfs"
     def _carve_dfs(

@@ -47,7 +47,7 @@ def _validate_grid(grid: list[list[int]]) -> tuple[int, int]:
                 f"expected {width}, got {len(row)}"
             )
         for x, cell in enumerate(row):
-            if not (0 <= cell <= 15):
+            if type(cell) is not int or not (0 <= cell <= 15):
                 raise ExportError(
                     f"Invalid cell bitmask at ({x}, {y}): "
                     f"expected 0..15, got {cell}."

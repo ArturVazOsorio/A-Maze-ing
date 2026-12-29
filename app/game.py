@@ -13,6 +13,7 @@
 
 """ Interactive terminal Play mode for A-Maze-ing"""
 
+import select
 import sys
 import termios
 import tty
@@ -56,18 +57,23 @@ def try_move(
     Returns:
         Updated (x, y) position if passage is open, otherwise unchanged pos.
     """
+    if not grid or not grid[0]:
+        return pos
+
     move = KEY_MOVES.get(key.lower())
     if move is None:
         return pos
 
     dx, dy, wall_bit = move
     x, y = pos
+    if not (0 <= y < len(grid) and 0 <= x < len(grid[y])):
+        return pos
     if grid[y][x] & wall_bit:
         return pos
 
     nx = x + dx
     ny = y + dy
-    if 0 <= ny < len(grid) and 0 <= nx < len(grid[0]):
+    if 0 <= ny < len(grid) and 0 <= nx < len(grid[ny]):
         return (nx, ny)
     return pos
 
@@ -93,9 +99,15 @@ def read_key() -> str:
         tty.setraw(fd)
         ch = sys.stdin.read(1)
         if ch == "\x1b":
-            seq = sys.stdin.read(2)
-            if len(seq) == 2 and seq[0] == "[":
-                return ARROW_MAP.get(seq[1], "")
+            ready, _, _ = select.select([fd], [], [], 0.05)
+            if not ready:
+                return "\x1b"
+            ch2 = sys.stdin.read(1)
+            if ch2 == "[":
+                ready2, _, _ = select.select([fd], [], [], 0.05)
+                if ready2:
+                    ch3 = sys.stdin.read(1)
+                    return ARROW_MAP.get(ch3, "")
             return ""
         return ch
     except (OSError, KeyboardInterrupt):
@@ -164,7 +176,7 @@ def play_maze(
             )
 
             key = read_key()
-            if key in ("q", "Q", "\x03", "\x04"):
+            if key in ("q", "Q", "\x03", "\x04", "\x1b"):
                 return
             if key in ("h", "H"):
                 show_hint = not show_hint
