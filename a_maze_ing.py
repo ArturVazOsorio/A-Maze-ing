@@ -7,7 +7,7 @@
 #   By: aantela- <aantela-@student.42porto.com>      +#+  +:+       +#+       #
 #                                                  +#+#+#+#+#+   +#+          #
 #   Created: 2026/12/14 19:30:42 by aantela-            #+#    #+#            #
-#   Updated: 2026/12/25 11:26:12 by aantela-           ###   ########.fr      #
+#   Updated: 2026/12/29 13:48:15 by aantela-           ###   ########.fr      #
 #                                                                             #
 # ########################################################################### #
 
@@ -29,7 +29,7 @@ from app import (
     show_cursor,
     hide_cursor,
 )
-from mazegen import MazeGenerator
+from mazegen import ALGORITHMS, MazeGenerator
 
 
 def _generate_and_export(
@@ -93,7 +93,7 @@ def _interactive_loop(
         solution_coords: Shortest path coordinates for the current maze.
     """
     show_path = False
-    animate = False
+    animate = True
     wall_color_idx = 0
     pattern_color_idx = 0
     status_msg = f"Maze exported to '{config.output_file}'."
@@ -128,11 +128,12 @@ def _interactive_loop(
                 pattern_color_idx,
                 generator.seed,
                 animate,
+                generator.algorithm,
                 )
             )
 
         try:
-            choice = input("Choose an option (1-7): ").strip()
+            choice = input("Choose an option (1-8): ").strip()
         except (EOFError, KeyboardInterrupt):
             print("\nExiting A-Maze-Ing.")
             return
@@ -180,6 +181,22 @@ def _interactive_loop(
                 f"Animation turned {'ON' if animate else 'OFF'}."
             )
         elif choice == "7":
+            next_idx = (ALGORITHMS.index(generator.algorithm) + 1) % len(
+                ALGORITHMS
+            )
+            generator.algorithm = ALGORITHMS[next_idx]
+            solution_coords = _generate_and_export(
+                generator,
+                config,
+                animate=animate,
+                wall_color_idx=wall_color_idx,
+                pattern_color_idx=pattern_color_idx,
+            )
+            status_msg = (
+                f"Algorithm switched to {generator.algorithm} "
+                f"and exported to '{config.output_file}'."
+            )
+        elif choice == "8":
             print("Goodbye!")
             return
         else:
@@ -212,6 +229,7 @@ def main(argv: list[str] | None = None) -> int:
             exit_pos=config.exit_pos,
             perfect=config.perfect,
             seed=config.seed,
+            algorithm=config.algorithm,
         )
         solution_coords = _generate_and_export(generator, config)
         _interactive_loop(generator, config, solution_coords)

@@ -37,6 +37,8 @@ DIRECTIONS = [
     (-1, 0, WEST, EAST, "W")
 ]
 
+ALGORITHMS: tuple[str, ...] = ("DFS", "PRIM", "KRUSKAL")
+
 
 class MazeGenerator:
     """
@@ -64,6 +66,7 @@ class MazeGenerator:
             exit_pos: tuple[int, int] | None = None,
             perfect: bool = False,
             seed: int | None = None,
+            algorithm: str = "DFS",
     ) -> None:
         """
         Initialize the maze generator.
@@ -76,6 +79,7 @@ class MazeGenerator:
                 bottom-right cell.
             perfect: Whether to generate a perfect maze.
             seed: Random seed for reproducible generation.
+            algorithm: Algorithm for generate maze.
         """
 # validation for user make teste
         if type(width) is not int or type(height) is not int:
@@ -110,7 +114,17 @@ class MazeGenerator:
             raise TypeError("Perfect must be a bool")
         if seed is not None and type(seed) is not int:
             raise TypeError("Seed must be int or None")
-# end of validation
+        # validate algorithm
+        if not isinstance(algorithm, str):
+            raise TypeError("Algorithm must be a str")
+        normalized_algo = algorithm.strip().upper()
+        if normalized_algo not in ALGORITHMS:
+            allowed = ", ".join(ALGORITHMS)
+            raise ValueError(
+                f"Unsupported algorithm '{algorithm}'. "
+                f"Choose from: {allowed}"
+            )
+        # end of validation
         self.width: int = width
         self.height: int = height
 
@@ -124,6 +138,8 @@ class MazeGenerator:
         )
         self._rng = random.Random(self.seed)
         self._generated_once: bool = False
+        # initialize the algorithm
+        self.algorithm: str = normalized_algo
         # Initialize the maze with all walls closed.
         self.grid: list[list[int]] = [
             [ALL_WALLS for _ in range(width)]
@@ -505,6 +521,135 @@ grid inteiro!"""
             raise ValueError(f"Could only reduce dead end to {remaining}"
                              f"as opposed to expected {max_dead_ends}")
 
+# change name of "generate to _carve_dfs"
+    def _carve_dfs(
+        self,
+        on_step: Callable[
+            [list[list[int]], set[tuple[int, int]]], None
+        ] | None = None,
+    ) -> None:
+        """Carve passages using iterative Depth-First Search."""
+        start = self.entry
+        stack: list[tuple[int, int]] = []
+        self.visited[start[1]][start[0]] = True
+        stack.append(start)
+
+        while stack:
+            x, y = stack[-1]
+            neighbours = self.get_neighbours(x, y)
+
+            if neighbours:
+                chosen_neighbour = self._rng.choice(neighbours)
+                nx, ny, current_wall, opposite_wall = chosen_neighbour
+
+                self.grid[y][x] &= ~current_wall
+                self.grid[ny][nx] &= ~opposite_wall
+
+                self.visited[ny][nx] = True
+                stack.append((nx, ny))
+
+                if on_step is not None:
+                    on_step(self.grid, self.pattern_cells)
+            else:
+                stack.pop()
+
+    def _carve_prim(
+        self,
+        on_step: Callable[
+            [list[list[int]], set[tuple[int, int]]], None
+        ] | None = None,
+    ) -> None:
+        """ Carve passages using randomized Prim's algorithm"""
+        start_x, start_y = self.entry
+        self.visited[start_y][start_x] = True
+
+        frontier: list[tuple[int, int, int, int, int, int]] = [
+            (start_x, start_y, nx, ny, current_wall, opposite_wall)
+            for nx, ny, current_wall, opposite_wall
+            in self.get_neighbours(start_x, start_y)
+        ]
+
+        while frontier:
+            idx = self._rng.randrange(len(frontier))
+            frontier[idx], frontier[-1] = frontier[-1], frontier[idx]
+            x, y, nx, ny, current_wall, opposite_wall = frontier.pop()
+
+            if self.visited[ny][nx]:
+                continue
+
+            self.grid[y][x] &= ~current_wall
+            self.grid[ny][nx] &= ~opposite_wall
+            self.visited[ny][nx] = True
+
+            if on_step is not None:
+                on_step(self.grid, self.pattern_cells)
+
+            for nnx, nny, c_wall, o_wall in self.get_neighbours(nx, ny):
+                frontier.append((nx, ny, nnx, nny, c_wall, o_wall))
+
+    def _carve_kruskal(
+        self,
+        on_step: Callable[
+            [list[list[int]], set[tuple[int, int]]], None
+        ] | None = None,
+    ) -> None:
+        """Carve passages using randomized Kruskal's algorithm."""
+        parent: dict[tuple[int, int], tuple[int, int]] = {}
+        rank: dict[tuple[int, int], int] = {}
+        edges: list[tuple[int, int, int, int, int, int]] = []
+
+        for y in range(self.height):
+            for x in range(self.width):
+                if (x, y) in self.pattern_cells:
+                    continue
+                parent[(x, y)] = (x, y)
+                rank[(x, y)] = 0
+                self.visited[y][x] = True
+
+                if (
+                    x + 1 < self.width
+                    and (x + 1, y) not in self.pattern_cells
+                ):
+                    edges.append((x, y, x + 1, y, EAST, WEST))
+                if (
+                    y + 1 < self.height
+                    and (x, y + 1) not in self.pattern_cells
+                ):
+                    edges.append((x, y, x, y + 1, SOUTH, NORTH))
+
+        def _find(node: tuple[int, int]) -> tuple[int, int]:
+            root = node
+            while parent[root] != root:
+                root = parent[root]
+            curr = node
+            while parent[curr] != root:
+                nxt = parent[curr]
+                parent[curr] = root
+                curr = nxt
+            return root
+
+        self._rng.shuffle(edges)
+
+        for x, y, nx, ny, wall, opposite_wall in edges:
+            root_a = _find((x, y))
+            root_b = _find((nx, ny))
+            if root_a == root_b:
+                continue
+
+            if rank[root_a] < rank[root_b]:
+                parent[root_a] = root_b
+            elif rank[root_a] > rank[root_b]:
+                parent[root_b] = root_a
+            else:
+                parent[root_b] = root_a
+                rank[root_a] += 1
+
+            self.grid[y][x] &= ~wall
+            self.grid[ny][nx] &= ~opposite_wall
+
+            if on_step is not None:
+                on_step(self.grid, self.pattern_cells)
+
     def generate(
         self,
         on_step: Callable[
@@ -512,11 +657,12 @@ grid inteiro!"""
         ] | None = None,
     ) -> list[list[int]]:
         """
-        Generate a maze using iterative Depth-First Search.
+        Generate a maze using the configured algorithm (DFS, PRIM, KRUSKAL).
 
         Returns:
             The generated maze as a two-dimensional grid of integers.
         """
+        # --- 1. PREPARATION COMMON FOR ALL ---
         if self._generated_once:
             new_seed = random.SystemRandom().randint(0, 2**32 - 1)
             while new_seed == self.seed:
@@ -525,69 +671,36 @@ grid inteiro!"""
         self._rng = random.Random(self.seed)
         self._generated_once = True
 
-        # Reset the maze before generation.
         self._reset()
 
-        # Getting the 42 pattern cells
         self.pattern_cells = self._get_42_pattern()
         self.has_42_pattern = bool(self.pattern_cells)
 
-        # Checking to see if the pattern cells don't overlap with entry/exit
         if self.entry in self.pattern_cells:
             raise ValueError("Entry coords cannot overlap with 42 pattern")
         if self.exit_pos in self.pattern_cells:
             raise ValueError("Exit coords cannot overlap with 42 pattern")
 
-        # Start from the configured entry coordinates.
-        start = self.entry
+        # --- 2. DISPATCH (SELECT ALGORITHM) ---
+        algo = self.algorithm.strip().upper()
+        if algo == "DFS":
+            self._carve_dfs(on_step)
+        elif algo == "PRIM":
+            self._carve_prim(on_step)
+        elif algo == "KRUSKAL":
+            self._carve_kruskal(on_step)
+        else:
+            allowed = ", ".join(ALGORITHMS)
+            raise ValueError(
+                f"Unsupported algorithm '{self.algorithm}'. "
+                f"Choose from: {allowed}"
+            )
 
-        # Create a stack to keep track of the exploration path.
-        stack: list[tuple[int, int]] = []
-
-        # Mark the starting cell as visited.
-        self.visited[start[1]][start[0]] = True
-
-        # Add the starting coordinates to the stack.
-        stack.append(start)
-
-        # Continue until every reachable cell has been explored.
-        while stack:
-
-            # Examine the most recently added coordinates.
-            x, y = stack[-1]
-
-            # Retrieve the unvisited neighbours of the current cell.
-            neighbours = self.get_neighbours(x, y)
-
-            if neighbours:
-
-                # Randomly select an unvisited neighbouring cell.
-                chosen_neighbour = self._rng.choice(neighbours)
-
-                nx, ny, current_wall, opposite_wall = chosen_neighbour
-
-                # Open the shared wall between the two cells.
-                self.grid[y][x] &= ~current_wall
-                self.grid[ny][nx] &= ~opposite_wall
-
-                # Mark the neighbour as visited and explore it next.
-                self.visited[ny][nx] = True
-                stack.append((nx, ny))
-
-                if on_step is not None:
-                    on_step(self.grid, self.pattern_cells)
-
-            else:
-
-                # Backtrack when no unvisited neighbours remain.
-                stack.pop()
-
-        # Add extra passages for non-perfect mazes.
+        # --- 3. FINNALY (COMMON FOR ALL) ---
         if not self.perfect:
             self._add_extra_passages()
             self._undo_dead_ends()
 
-        # Calculate and store the shortest path.
         self.solution = self.solve()
 
         return self.grid

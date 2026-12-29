@@ -7,12 +7,12 @@
 #   By: aantela- <aantela-@student.42porto.com>      +#+  +:+       +#+       #
 #                                                  +#+#+#+#+#+   +#+          #
 #   Created: 2026/12/07 16:47:53 by aantela-            #+#    #+#            #
-#   Updated: 2026/12/25 16:32:13 by aantela-           ###   ########.fr      #
+#   Updated: 2026/12/29 13:33:06 by aantela-           ###   ########.fr      #
 #                                                                             #
 # ########################################################################### #
 
 from dataclasses import dataclass
-
+from mazegen import ALGORITHMS
 
 REQUIRED_KEYS: frozenset[str] = frozenset({
     "WIDTH",
@@ -235,6 +235,11 @@ def load_config(file_path: str) -> MazeConfig:
         seed = _parse_int(raw["SEED"], "SEED")
 
     algorithm = raw.get("ALGORITHM", "DFS").upper()
+    if algorithm not in ALGORITHMS:
+        allowed = ", ".join(ALGORITHMS)
+        raise ConfigError(
+            f"Invalid algorithm '{algorithm}': expected one of {allowed}."
+        )
 
     entry_x, entry_y = entry
     if not (0 <= entry_x < width and 0 <= entry_y < height):

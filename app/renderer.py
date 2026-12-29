@@ -7,7 +7,7 @@
 #   By: aantela- <aantela-@student.42porto.com>      +#+  +:+       +#+       #
 #                                                  +#+#+#+#+#+   +#+          #
 #   Created: 2026/12/14 13:11:41 by aantela-            #+#    #+#            #
-#   Updated: 2026/12/26 12:41:29 by aantela-           ###   ########.fr      #
+#   Updated: 2026/12/29 13:37:33 by aantela-           ###   ########.fr      #
 #                                                                             #
 # ########################################################################### #
 
@@ -269,6 +269,7 @@ def format_menu(
     pattern_color_index: int,
     seed: int,
     animate: bool = False,
+    algorithm: str = "DFS",
 ) -> str:
     """Return the formatted interactive CLI menu string."""
     wall_name, _ = WALL_PALETTE[wall_color_index % len(WALL_PALETTE)]
@@ -285,5 +286,6 @@ def format_menu(
         f"4. Rotate '42' pattern color (currently: {pattern_name})\n"
         "5. Play maze (WASD)\n"
         f"6. Toggle animation (currently: {anim_status})\n"
-        "7. Quit\n"
+        f"7. Switch algorithm (currently: {algorithm})\n"
+        "8. Quit\n"
     )
